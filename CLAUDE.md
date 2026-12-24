@@ -11,7 +11,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 進捗
 
-- いま：要件定義書 確定（2026-12-24）→ 次は Plan Mode で MVP の設計 → 実装
+- いま：MVP（F-01〜F-10）の実装・単体テスト20件・受け入れテスト16件まで完了（2026-12-24）→ 次は本人の OK のあと GitHub・Vercel で公開
 - 細かい経緯・記事の材料は `作業記録.md`
 
 ## 使う技術
@@ -24,6 +24,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## 動かし方（コマンド）
 
 - `npm run dev` 開発サーバー／`npm run build` ビルド／`npm run lint` Lint
+- `npm run test:unit` 計算の部品のテスト／`npm run test:e2e` 受け入れテスト（build のあと。3211番でサーバーを立て、終わったら止める）
 - 画面のテストは puppeteer で、iPhone の画面の大きさ（幅 390px 前後）で確かめる
 
 ## このプロジェクトの決まり
