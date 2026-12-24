@@ -4,8 +4,10 @@ import "./globals.css";
 import { BottomNav } from "@/components/bottom-nav";
 import { RegisterSW } from "@/components/register-sw";
 
-// 丸い字体（日本語の文字は、使う分だけ読み込まれる）
-const maru = Zen_Maru_Gothic({ weight: ["400", "700"], subsets: ["latin"], variable: "--font-maru", display: "swap" });
+// 丸い字体。日本語は文字の範囲ごとに約200個のファイルに分かれているので、先読み（preload）はしない。
+// 先読みすると、開くたびに全部を読み込んで通信量が増え、Service Worker の保存も終わらなくなる。
+// 画面で使う文字のファイルだけが読み込まれる。
+const maru = Zen_Maru_Gothic({ weight: ["400", "700"], subsets: ["latin"], variable: "--font-maru", display: "swap", preload: false });
 
 export const metadata: Metadata = {
   title: "成長きろく",
