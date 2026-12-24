@@ -1,0 +1,279 @@
+// 受け入れテスト（requirements.md 12章の T1〜T11）を、画面に出さない Chrome で自動で行う
+// 使い方：npm run build のあと  npm run test:e2e
+//   テスト用のサーバー（3211番）はこのスクリプトが立て、終わったら必ず止める
+// データはすべて、にせの子ども「テスト太郎」「テスト次郎」。本物の記録は使わない。
+
+import puppeteer from "puppeteer-core";
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+// ===== 設定 =====
+const PORT = 3211;
+const BASE = `http://localhost:${PORT}`;
+const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const ARGS = ["--disable-component-update", "--disable-background-networking", "--no-first-run"];
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const results = [];
+function check(no, name, ok, detail = "") {
+  results.push({ no, name, ok });
+  console.log(`${ok ? "✅" : "❌"} ${no} ${name}${detail ? `（${detail}）` : ""}`);
+}
+
+// ----- テスト用サーバー（落ちても必ず止める） -----
+let server = null;
+async function startServer() {
+  server = spawn("node_modules/.bin/next", ["start", "-p", String(PORT)], { stdio: "ignore" });
+  for (let i = 0; i < 50; i++) {
+    try {
+      if ((await fetch(BASE)).ok) return;
+    } catch {
+      // まだ起動中
+    }
+    await sleep(200);
+  }
+  throw new Error("テスト用サーバーが起動しませんでした");
+}
+function stopServer() {
+  if (server && server.exitCode === null) server.kill("SIGINT");
+  server = null;
+}
+process.on("exit", stopServer);
+
+// ----- 画面の操作 -----
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "growth-e2e-"));
+const browser = await puppeteer.launch({ executablePath: CHROME, headless: "new", userDataDir: path.join(tmp, "profile"), args: ARGS });
+const page = await browser.newPage();
+await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+const pageErrors = [];
+page.on("pageerror", (e) => pageErrors.push(e.message));
+
+// 共有の画面をにせものにして、渡されたファイルの中身を記録する
+await page.evaluateOnNewDocument(() => {
+  window.__shared = [];
+  navigator.canShare = () => true;
+  navigator.share = async ({ files }) => {
+    // text() は BOM を取り除くので、先頭の3バイトを別に見る
+    const bytes = new Uint8Array(await files[0].arrayBuffer());
+    const bom = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf;
+    window.__shared.push({ name: files[0].name, text: await files[0].text(), bom });
+  };
+});
+
+const bodyText = () => page.evaluate(() => document.body.innerText);
+async function go(p) {
+  await page.goto(BASE + p, { waitUntil: "networkidle0" });
+}
+async function clickByText(text) {
+  const ok = await page.evaluate((t) => {
+    const b = [...document.querySelectorAll("button, a")].find((x) => x.innerText.trim() === t);
+    if (b) b.click();
+    return Boolean(b);
+  }, text);
+  if (!ok) throw new Error(`「${text}」が見つかりません`);
+}
+// 日付欄に値を入れる（React に伝わるよう、元の setter で入れて input イベントを送る）
+async function setDate(selector, value) {
+  await page.$eval(
+    selector,
+    (el, v) => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, v);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    },
+    value,
+  );
+}
+async function registerChild(name, birth) {
+  await go("/children");
+  await page.waitForSelector("#child-name");
+  await page.type("#child-name", name);
+  await clickByText("男の子");
+  await setDate("#child-birth", birth);
+  await clickByText("登録する");
+  await page.waitForSelector("[data-testid=latest]");
+}
+async function openRecord(childName) {
+  await go("/record");
+  await page.waitForSelector("#record-date");
+  await clickByText(childName);
+}
+async function fillRecord(date, height, weight) {
+  await setDate("#record-date", date);
+  if (height) await page.type("#record-height", height);
+  if (weight) await page.type("#record-weight", weight);
+}
+async function saveRecord(childName, date, height, weight) {
+  await openRecord(childName);
+  await fillRecord(date, height, weight);
+  await clickByText("保存する");
+  const confirm = await page.waitForSelector("[data-testid=latest], [role=alert]");
+  if ((await confirm.evaluate((e) => e.getAttribute("role"))) === "alert") await clickByText("このまま保存");
+  await page.waitForSelector("[data-testid=latest]");
+  await sleep(200);
+}
+const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem("kids-growth-log:v1") ?? "null"));
+const latest = () => page.$eval("[data-testid=latest]", (e) => ({ text: e.innerText, band: e.dataset.band }));
+
+try {
+  await startServer();
+
+  // T1 初めて開くと、子どもの登録の画面に案内される
+  await go("/");
+  await page.waitForSelector("#child-name", { timeout: 5000 });
+  check("T1", "初めて開くと登録の画面へ", page.url().endsWith("/children"), page.url());
+
+  // T2 2人登録してタブで切り替える
+  await registerChild("テスト太郎", "2024-04-01");
+  await registerChild("テスト次郎", "2025-02-01");
+  const tabs = await page.$$eval("[role=tablist][aria-label=子ども] [role=tab]", (bs) => bs.map((b) => b.innerText));
+  check("T2a", "2人のタブが並ぶ", JSON.stringify(tabs) === JSON.stringify(["テスト太郎", "テスト次郎"]), tabs.join("・"));
+
+  // T3 記録すると、ホームに戻って新しい点が出る。月齢が正しい
+  await openRecord("テスト太郎");
+  await setDate("#record-date", "2024-04-01");
+  const ageText = await bodyText();
+  await page.type("#record-height", "49.5");
+  await page.type("#record-weight", "3.1");
+  await clickByText("保存する");
+  await page.waitForSelector("[data-testid=latest]");
+  await sleep(300);
+  const savedId = new URL(page.url()).searchParams.get("saved");
+  const dot = await page.$eval(`circle[data-record="${savedId}"]`, (c) => c.getAttribute("r")).catch(() => null);
+  const l1 = await latest();
+  check("T3a", "保存後ホームに戻り、新しい点が大きく出る", page.url().includes("saved=") && dot === "7", `r=${dot}`);
+  check("T3b", "月齢が正しい（生まれた日は0歳0か月）", ageText.includes("テスト太郎 は 0歳0か月") && l1.text.includes("0歳0か月"));
+  check("T3c", "保存したことと「取り消す」が出る", (await bodyText()).includes("の記録を保存しました") && (await bodyText()).includes("取り消す"));
+
+  // T2b 切り替えると、それぞれの記録になる
+  await clickByText("テスト次郎");
+  await sleep(300);
+  const jiro = await latest();
+  await clickByText("テスト太郎");
+  await sleep(300);
+  const taro = await latest();
+  check("T2b", "タブで記録が切り替わる", jiro.text.includes("まだ身長の記録がありません") && taro.text.includes("49.5"));
+
+  // T4 帯の中・外（調査の数値から手で計算した境目と比べる）
+  // 2024-07-01（3か月）：3パーセンタイル ≒ 56.47cm → 52.0 は帯より下
+  await saveRecord("テスト太郎", "2024-07-01", "52.0", "");
+  const below = await latest();
+  // 2025-04-01（12か月）：3〜97パーセンタイル ≒ 68.85〜77.93cm → 76.0 は帯の中
+  await saveRecord("テスト太郎", "2025-04-01", "76.0", "9.6");
+  const inside = await latest();
+  // 2025-05-01（13か月）：97パーセンタイル ≒ 78.99cm → 85.0 は帯より上
+  await saveRecord("テスト太郎", "2025-05-01", "85.0", "");
+  const above = await latest();
+  check("T4", "帯より下・中・上が正しい", below.band === "below" && inside.band === "inside" && above.band === "above", `${below.band}・${inside.band}・${above.band}`);
+
+  // T5 前回からの伸び
+  const diff = await page.$eval("[data-testid=diff]", (e) => e.innerText);
+  check("T5", "前回からの伸びが正しい", diff === "前回から +9.0cm（1か月で）", diff);
+
+  // T6 ありえない値・生まれる前の日付で一言聞かれる
+  await openRecord("テスト太郎");
+  await fillRecord("2025-06-01", "850", "");
+  await clickByText("保存する");
+  await page.waitForSelector("[role=alert]");
+  const w1 = await bodyText();
+  await clickByText("直す");
+  await page.$eval("#record-height", (el) => el.select());
+  await page.keyboard.press("Backspace");
+  await page.type("#record-height", "50.0");
+  await setDate("#record-date", "2024-03-01");
+  await clickByText("保存する");
+  await page.waitForSelector("[role=alert]");
+  const w2 = await bodyText();
+  check("T6", "「85.0cm ではありませんか？」「生まれる前」と聞かれ、このまま保存も選べる", w1.includes("85.0cm ではありませんか？") && w1.includes("このまま保存") && w2.includes("生まれる前の日付です"));
+
+  // T7 何も入れずに保存しようとすると、押せない
+  await openRecord("テスト太郎");
+  const disabled = await page.$eval("button[type=submit]", (b) => b.disabled);
+  check("T7", "何も入れないと保存ボタンを押せない", disabled === true);
+
+  // T8 書き出す
+  const before = await stored();
+  await go("/backup");
+  await page.waitForSelector("[data-testid=last-export]");
+  await clickByText("書き出す");
+  await sleep(500);
+  const shared = await page.evaluate(() => window.__shared);
+  const csv = shared[0]?.text ?? "";
+  const lines = csv.replace(/^\uFEFF/, "").trim().split("\r\n");
+  const lastExport = await page.$eval("[data-testid=last-export]", (e) => e.innerText);
+  check(
+    "T8",
+    "BOM 付きの CSV に全員分が並び、最後に書き出した日が今日になる",
+    shared[0]?.bom === true &&
+      csv.startsWith("呼び名,性別,生年月日,測った日") && lines.length === 1 + 4 + 1 && lines.includes("テスト次郎,男,2025-02-01,,,,,,") && lastExport.includes("今日"),
+    `${shared[0]?.name}・${lines.length - 1}行・${lastExport}`,
+  );
+  const csvPath = path.join(tmp, shared[0]?.name ?? "export.csv");
+  fs.writeFileSync(csvPath, csv);
+
+  // T9 全部消してから読み込むと元どおり。2回読み込んでも重ならない
+  await page.evaluate(() => localStorage.clear());
+  await go("/backup");
+  await page.waitForSelector("[data-testid=import-input]");
+  const input = await page.$("[data-testid=import-input]");
+  await input.uploadFile(csvPath);
+  await page.waitForSelector("[role=status]");
+  const afterImport = await stored();
+  const same =
+    afterImport.children.map((c) => c.name).join() === before.children.map((c) => c.name).join() &&
+    afterImport.records.length === before.records.length;
+  await (await page.$("[data-testid=import-input]")).uploadFile(csvPath);
+  await sleep(500);
+  const msg2 = await page.$eval("[role=status]", (e) => e.innerText);
+  const afterTwice = await stored();
+  check("T9", "読み込むと元どおり・2回目は置き換えだけ", same && afterTwice.records.length === before.records.length && msg2.includes("新しい記録 0件"), msg2);
+
+  // T10 形の違うファイルは読み込まず、今の記録は変わらない
+  const memo = path.join(tmp, "memo.csv");
+  fs.writeFileSync(memo, "これはただのメモです\n買い物：牛乳\n");
+  await (await page.$("[data-testid=import-input]")).uploadFile(memo);
+  await page.waitForSelector("[role=alert]");
+  const err = await page.$eval("[role=alert]", (e) => e.innerText);
+  const afterMemo = await stored();
+  check("T10", "読めないファイルは知らせて、記録は変えない", err.includes("このアプリで書き出した CSV を選んでください") && afterMemo.records.length === before.records.length, err.split("\n")[0]);
+
+  // 横にはみ出さない（iPhone の幅 390px）
+  const overflow = [];
+  for (const p of ["/", "/record", "/children", "/backup"]) {
+    await go(p);
+    await sleep(200);
+    if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) overflow.push(p);
+  }
+  check("見た目", "4つの画面が横にはみ出さない", overflow.length === 0, overflow.join(" "));
+
+  // T11 圏外：一度開いたあと、サーバーを止めても開けて記録できる
+  await go("/");
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await sleep(3000); // Service Worker が4つのページを保存し終わるのを待つ
+  stopServer();
+  await sleep(500);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForSelector("[data-testid=latest]", { timeout: 15000 });
+  await page.click('nav a[href="/record"]');
+  await page.waitForSelector("#record-date", { timeout: 15000 });
+  await clickByText("テスト次郎");
+  await fillRecord("2025-03-01", "", "4.2");
+  await clickByText("保存する");
+  await page.waitForSelector("[data-testid=latest]", { timeout: 15000 });
+  await sleep(300);
+  const offline = await latest();
+  check("T11", "圏外でも開いて記録できる", offline.text.includes("4.2") || (await stored()).records.some((r) => r.weight === 4.2), offline.text.split("\n")[0]);
+
+  check("エラー", "画面でエラーが出ていない", pageErrors.length === 0, pageErrors.join(" / "));
+} catch (e) {
+  console.error("テストが途中で止まりました：", e);
+  check("途中", "最後まで流れた", false, String(e?.message ?? e));
+} finally {
+  await browser.close();
+  stopServer();
+}
+
+const failed = results.filter((r) => !r.ok);
+console.log(`\n${results.length}件中 ${results.length - failed.length}件 成功`);
+process.exit(failed.length === 0 ? 0 : 1);
