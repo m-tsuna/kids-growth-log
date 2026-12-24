@@ -1,0 +1,110 @@
+// 入力の確かめ（requirements.md 11章）
+//
+// - 「エラー」：保存できない（数字でない・日付が正しくない・何も入っていない）。保存ボタンを押せなくする
+// - 「確認」：ありえなさそうな値。一言聞くが、「このまま保存」で保存できる
+
+import { daysBetween, isValidYmd } from "./age.ts";
+import type { GrowthRecord } from "./types.ts";
+
+// ===== 範囲（ここを変えれば確かめの基準が変わる） =====
+export const LIMITS = {
+  height: { min: 30, max: 130, dropWarn: 3 }, // cm。前回より dropWarn cm 以上低ければ確認
+  weight: { min: 1, max: 40 }, // kg
+};
+
+export type RecordInput = {
+  date: string;
+  /** 欄に入っている文字（空なら測っていない） */
+  height: string;
+  weight: string;
+};
+
+export type CheckResult = {
+  errors: string[];
+  warnings: string[];
+  /** 保存するときの数値（エラーが無いときだけ使う） */
+  values: { height?: number; weight?: number };
+};
+
+/** 欄の文字を数にする。空なら undefined、数でなければ NaN */
+export function toNumber(text: string): number | undefined {
+  // 全角の数字・小数点も受け付ける（iPhone の日本語入力のまま打っても困らないように）
+  const s = text.normalize("NFKC").trim();
+  if (s === "") return undefined;
+  if (!/^\d+(\.\d+)?$/.test(s)) return NaN;
+  return Number(s);
+}
+
+/** 小数点の打ち忘れ（850 → 85.0）などで、範囲に入る候補を探す */
+function guess(value: number, min: number, max: number, divisors: number[]): number | null {
+  for (const d of divisors) {
+    const v = value / d;
+    if (v >= min && v <= max) return v;
+  }
+  return null;
+}
+
+function fmt(n: number): string {
+  return n.toFixed(1);
+}
+
+/**
+ * 1回の記録を確かめる
+ * @param others その子のほかの記録（前回の値と比べるため）
+ * @param today 今日の "YYYY-MM-DD"
+ */
+export function checkRecord(
+  input: RecordInput,
+  birth: string,
+  others: GrowthRecord[],
+  today: string,
+): CheckResult {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+
+  // 日付
+  if (!isValidYmd(input.date)) {
+    errors.push("測った日を入れてください（年は4けた）");
+  } else {
+    if (daysBetween(birth, input.date) < 0) warnings.push("生まれる前の日付です。日付を確かめてください");
+    if (daysBetween(today, input.date) > 0) warnings.push("明日以降の日付です。日付を確かめてください");
+  }
+
+  const height = toNumber(input.height);
+  const weight = toNumber(input.weight);
+  if (Number.isNaN(height)) errors.push("身長は数字で入れてください（例 85.3）");
+  if (Number.isNaN(weight)) errors.push("体重は数字で入れてください（例 12.5）");
+  if (height === undefined && weight === undefined) errors.push("身長か体重のどちらかを入れてください");
+
+  // 身長の範囲
+  if (height !== undefined && !Number.isNaN(height)) {
+    const { min, max, dropWarn } = LIMITS.height;
+    if (height < min || height > max) {
+      const g = guess(height, min, max, [10, 100]);
+      warnings.push(g !== null ? `身長は ${fmt(g)}cm ではありませんか？` : `身長 ${height}cm は、ふつうの範囲（${min}〜${max}cm）の外です`);
+    } else if (isValidYmd(input.date)) {
+      // 前回（この日より前で一番新しい身長）より大きく低くないか
+      const prev = others
+        .filter((r) => r.height !== undefined && daysBetween(r.date, input.date) > 0)
+        .sort((a, b) => daysBetween(b.date, a.date))
+        .at(-1);
+      if (prev && prev.height! - height >= dropWarn) {
+        warnings.push(`前回（${prev.date}）の ${fmt(prev.height!)}cm より ${fmt(prev.height! - height)}cm 低くなっています。打ち間違いではありませんか？`);
+      }
+    }
+  }
+
+  // 体重の範囲（9500 のように g で打った場合も候補に出す）
+  if (weight !== undefined && !Number.isNaN(weight)) {
+    const { min, max } = LIMITS.weight;
+    if (weight < min || weight > max) {
+      const g = guess(weight, min, max, [10, 100, 1000]);
+      warnings.push(g !== null ? `体重は ${fmt(g)}kg ではありませんか？` : `体重 ${weight}kg は、ふつうの範囲（${min}〜${max}kg）の外です`);
+    }
+  }
+
+  const values: CheckResult["values"] = {};
+  if (height !== undefined && !Number.isNaN(height)) values.height = height;
+  if (weight !== undefined && !Number.isNaN(weight)) values.weight = weight;
+  return { errors, warnings, values };
+}

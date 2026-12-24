@@ -1,0 +1,189 @@
+// 計算の部品の単体テスト（node --test tests/unit/lib.test.ts）
+// データはすべて、にせの子ども「テスト太郎」など。本物の記録は使わない。
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { ageInMonths, ageParts, formatAge, formatInterval, isValidYmd, todayYmd } from "../../lib/age.ts";
+import { checkRecord } from "../../lib/validate.ts";
+import { mergeRows, parseCsv, toCsv } from "../../lib/csv.ts";
+import { sanitize } from "../../lib/storage.ts";
+import { bandPosition, percentilesAt } from "../../lib/growth.ts";
+import type { AppData } from "../../lib/types.ts";
+
+// ===== 月齢 =====
+test("月齢：生まれた日は0歳0か月0日", () => {
+  assert.deepEqual(ageParts("2024-04-01", "2024-04-01"), { years: 0, months: 0, days: 0 });
+});
+
+test("月齢：ピヨログと同じ数え方（16日生まれ）", () => {
+  assert.deepEqual(ageParts("2023-10-16", "2023-12-18"), { years: 0, months: 2, days: 2 });
+  assert.deepEqual(ageParts("2023-10-16", "2024-03-15"), { years: 0, months: 4, days: 28 }); // うるう年の2月をまたぐ
+  assert.deepEqual(ageParts("2023-10-16", "2026-11-22"), { years: 3, months: 1, days: 6 });
+  assert.equal(formatAge("2023-10-16", "2026-11-22"), "3歳1か月");
+});
+
+test("月齢：月末生まれ（1/31 生まれの2月末は1か月ちょうど）", () => {
+  assert.deepEqual(ageParts("2025-01-31", "2025-02-28"), { years: 0, months: 1, days: 0 });
+  assert.deepEqual(ageParts("2025-01-31", "2025-03-30"), { years: 0, months: 1, days: 30 });
+  assert.deepEqual(ageParts("2025-01-31", "2025-03-31"), { years: 0, months: 2, days: 0 });
+});
+
+test("月齢：うるう日生まれ", () => {
+  assert.deepEqual(ageParts("2024-02-29", "2025-02-28"), { years: 1, months: 0, days: 0 });
+});
+
+test("月齢：生まれる前・ありえない日付は null", () => {
+  assert.equal(ageParts("2024-04-01", "2024-03-31"), null);
+  assert.equal(ageParts("2024-04-01", "2024-02-30"), null);
+  assert.equal(isValidYmd("20266-01-01"), false);
+  assert.equal(isValidYmd("0026-01-01"), false);
+});
+
+test("月齢（小数）と間隔", () => {
+  assert.ok(Math.abs(ageInMonths("2024-04-01", "2024-06-16")! - (2 + 15 / 30.4375)) < 1e-9);
+  assert.equal(formatInterval("2024-04-01", "2024-06-01"), "2か月で");
+  assert.equal(formatInterval("2024-06-01", "2024-06-13"), "12日で");
+  assert.equal(todayYmd(new Date(2026, 0, 5)), "2026-01-05");
+});
+
+// ===== 入力の確かめ =====
+const BIRTH = "2024-04-01";
+const TODAY = "2025-04-01";
+
+test("確かめ：ふつうの値は何も言わない", () => {
+  const r = checkRecord({ date: "2025-03-01", height: "75.2", weight: "9.4" }, BIRTH, [], TODAY);
+  assert.deepEqual(r.errors, []);
+  assert.deepEqual(r.warnings, []);
+  assert.deepEqual(r.values, { height: 75.2, weight: 9.4 });
+});
+
+test("確かめ：何も入っていない・数字でないとエラー", () => {
+  assert.ok(checkRecord({ date: "2025-03-01", height: "", weight: "" }, BIRTH, [], TODAY).errors.length > 0);
+  assert.ok(checkRecord({ date: "2025-03-01", height: "abc", weight: "" }, BIRTH, [], TODAY).errors.length > 0);
+  assert.ok(checkRecord({ date: "", height: "75", weight: "" }, BIRTH, [], TODAY).errors.length > 0);
+});
+
+test("確かめ：全角の数字も受け付ける", () => {
+  assert.deepEqual(checkRecord({ date: "2025-03-01", height: "７５．２", weight: "" }, BIRTH, [], TODAY).values, { height: 75.2 });
+});
+
+test("確かめ：小数点の打ち忘れ・g で入れた体重に候補を出す", () => {
+  assert.match(checkRecord({ date: "2025-03-01", height: "850", weight: "" }, BIRTH, [], TODAY).warnings[0], /85\.0cm ではありませんか/);
+  assert.match(checkRecord({ date: "2025-03-01", height: "", weight: "9500" }, BIRTH, [], TODAY).warnings[0], /9\.5kg ではありませんか/);
+});
+
+test("確かめ：前回より3cm以上低いと聞く（1cm未満のずれは聞かない）", () => {
+  const prev = [{ id: "a", childId: "c", date: "2025-02-01", height: 75.0 }];
+  assert.match(checkRecord({ date: "2025-03-01", height: "71.5", weight: "" }, BIRTH, prev, TODAY).warnings[0], /3\.5cm 低く/);
+  assert.deepEqual(checkRecord({ date: "2025-03-01", height: "74.4", weight: "" }, BIRTH, prev, TODAY).warnings, []);
+});
+
+test("確かめ：生まれる前・明日以降の日付", () => {
+  assert.match(checkRecord({ date: "2024-03-01", height: "50", weight: "" }, BIRTH, [], TODAY).warnings.join(), /生まれる前/);
+  assert.match(checkRecord({ date: "2025-04-02", height: "75", weight: "" }, BIRTH, [], TODAY).warnings.join(), /明日以降/);
+});
+
+// ===== CSV =====
+let seq = 0;
+const id = () => `id${++seq}`;
+const SAMPLE: AppData = {
+  children: [
+    { id: "c1", name: "テスト太郎", sex: "male", birth: "2024-04-01" },
+    { id: "c2", name: "テスト,花子", sex: "female", birth: "2025-02-01" }, // カンマ入りの呼び名
+    { id: "c3", name: "記録なし", sex: "male", birth: "2025-06-01" },
+  ],
+  records: [
+    { id: "r2", childId: "c1", date: "2024-06-01", height: 58.0, weight: 5.6 },
+    { id: "r1", childId: "c1", date: "2024-04-01", height: 49.5 },
+    { id: "r3", childId: "c2", date: "2025-03-01", weight: 4.2 },
+  ],
+  lastExportAt: null,
+};
+
+test("CSV：BOM 付きで、見出しのあとに日付の順で並ぶ", () => {
+  const csv = toCsv(SAMPLE);
+  assert.ok(csv.startsWith("\uFEFF呼び名,性別,生年月日,測った日,身長cm,体重kg,頭囲cm,胸囲cm,足cm\r\n"));
+  const lines = csv.trim().split("\r\n");
+  assert.equal(lines[1], "テスト太郎,男,2024-04-01,2024-04-01,49.5,,,,");
+  assert.equal(lines[2], "テスト太郎,男,2024-04-01,2024-06-01,58,5.6,,,");
+  assert.equal(lines[3], '"テスト,花子",女,2025-02-01,2025-03-01,,4.2,,,');
+  assert.equal(lines[4], "記録なし,男,2025-06-01,,,,,,");
+});
+
+test("CSV：書いて読むと元どおり（空の状態に読み込む）", () => {
+  const parsed = parseCsv(toCsv(SAMPLE));
+  assert.ok(parsed.ok);
+  const { data } = mergeRows({ children: [], records: [], lastExportAt: null }, parsed.rows, id);
+  assert.deepEqual(data.children.map((c) => [c.name, c.sex, c.birth]), SAMPLE.children.map((c) => [c.name, c.sex, c.birth]));
+  const pick = (d: AppData) =>
+    d.records
+      .map((r) => {
+        const c = d.children.find((x) => x.id === r.childId)!;
+        const { id: _id, childId: _c, ...rest } = r;
+        return JSON.stringify({ child: c.name, ...rest });
+      })
+      .sort();
+  assert.deepEqual(pick(data), pick(SAMPLE));
+});
+
+test("CSV：同じファイルを2回読み込んでも重ならない", () => {
+  const parsed = parseCsv(toCsv(SAMPLE));
+  assert.ok(parsed.ok);
+  const once = mergeRows(SAMPLE, parsed.rows, id);
+  assert.equal(once.added, 0);
+  assert.equal(once.replaced, 3);
+  assert.equal(once.data.children.length, 3);
+  assert.equal(once.data.records.length, 3);
+});
+
+test("CSV：Excel で保存し直した形（BOM なし・LF・最後に空行）も読める", () => {
+  const text = "呼び名,性別,生年月日,測った日,身長cm,体重kg,頭囲cm,胸囲cm,足cm\nテスト太郎,男,2024-04-01,2024-06-01,58.0,5.6,,,\n\n";
+  const parsed = parseCsv(text);
+  assert.ok(parsed.ok);
+  assert.deepEqual(parsed.rows[0].values, { height: 58, weight: 5.6 });
+});
+
+test("CSV：ほかのファイル・壊れた行は何も読み込まない", () => {
+  const other = parseCsv("これはただのメモです\n買い物：牛乳");
+  assert.equal(other.ok, false);
+  if (!other.ok) assert.match(other.errors[0], /このアプリで書き出した CSV/);
+
+  const broken = parseCsv(
+    "呼び名,性別,生年月日,測った日,身長cm,体重kg,頭囲cm,胸囲cm,足cm\nテスト太郎,男,2024-04-01,2024-06-01,58.0,,,,\nテスト太郎,男,2024-04-01,2024-13-01,abc,,,,\n",
+  );
+  assert.equal(broken.ok, false);
+  if (!broken.ok) assert.match(broken.errors[0], /^3行目：/);
+});
+
+// ===== 保存の中身の確かめ =====
+test("保存：壊れた項目だけ外す", () => {
+  const data = sanitize({
+    children: [{ id: "c1", name: "テスト太郎", sex: "male", birth: "2024-04-01" }, { id: "x", name: 1 }],
+    records: [
+      { id: "r1", childId: "c1", date: "2024-06-01", height: 58, weight: "おかしい" },
+      { id: "r2", childId: "なし", date: "2024-06-01", height: 58 },
+      { id: "r3", childId: "c1", date: "2024-02-30", height: 58 },
+    ],
+    lastExportAt: "2024-06-01",
+  });
+  assert.equal(data.children.length, 1);
+  assert.deepEqual(data.records, [{ id: "r1", childId: "c1", date: "2024-06-01", height: 58 }]);
+  assert.equal(data.lastExportAt, "2024-06-01");
+  assert.deepEqual(sanitize("こわれた"), { children: [], records: [], lastExportAt: null });
+});
+
+// ===== 成長曲線 =====
+test("成長曲線：表の点ではその値、点の間は直線でつなぐ", () => {
+  // 男の子の身長・出生時の 50 パーセンタイル（概要 PDF の表2 の 49.4）
+  assert.equal(percentilesAt("height", "male", 0)![3], 49.42);
+  // 1.5か月と2.5か月の真ん中
+  const mid = percentilesAt("height", "male", 2)![3];
+  assert.ok(Math.abs(mid - (55.46 + 59.16) / 2) < 1e-9);
+  assert.equal(percentilesAt("height", "male", 200), null);
+});
+
+test("成長曲線：帯の中・外", () => {
+  assert.equal(bandPosition("height", "male", 0, 49), "inside");
+  assert.equal(bandPosition("height", "male", 0, 44), "below");
+  assert.equal(bandPosition("height", "male", 0, 54), "above");
+});

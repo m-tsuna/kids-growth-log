@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test:unit": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/unit/lib.test.ts",
+    "test:e2e": "node tests/e2e.mjs"
   },
   "dependencies": {
     "next": "16.5.3",
