@@ -11,7 +11,7 @@ import { ColorPicker } from "@/components/color-picker";
 import { DateField } from "@/components/date-field";
 import { BTN_PRIMARY, CARD, INPUT, LABEL } from "@/components/ui";
 import { daysBetween, formatAge, isValidYmd, todayYmd } from "@/lib/age";
-import { colorKeyOf, firstUnusedColor, type ChildColorKey } from "@/lib/colors";
+import { firstUnusedColor, resolveColorKeys, withResolvedColors, type ChildColorKey } from "@/lib/colors";
 import { newId, setData } from "@/lib/storage";
 import type { Child, Sex } from "@/lib/types";
 
@@ -20,8 +20,9 @@ const NAME_MAX = 20;
 /** 色ごとに、その色を使っている子の呼び名（自分は除く） */
 function usedColors(children: Child[], exceptId?: string): Partial<Record<ChildColorKey, string>> {
   const used: Partial<Record<ChildColorKey, string>> = {};
+  const keys = resolveColorKeys(children);
   children.forEach((c, i) => {
-    if (c.id !== exceptId) used[colorKeyOf(c, i)] ??= c.name;
+    if (c.id !== exceptId) used[keys[i]] ??= c.name;
   });
   return used;
 }
@@ -49,13 +50,13 @@ export function ChildrenForm() {
   function register() {
     if (!ready || sex === null) return;
     const child: Child = { id: newId(), name: trimmed, sex, birth, color };
-    if (setData({ ...data, children: [...data.children, child] })) {
+    if (setData({ ...data, children: withResolvedColors([...data.children, child]) })) {
       router.push(`/?child=${child.id}`);
     }
   }
 
   function changeColor(id: string, key: ChildColorKey) {
-    setData({ ...data, children: data.children.map((c) => (c.id === id ? { ...c, color: key } : c)) });
+    setData({ ...data, children: withResolvedColors(data.children).map((c) => (c.id === id ? { ...c, color: key } : c)) });
   }
 
   return (
@@ -69,7 +70,7 @@ export function ChildrenForm() {
           <h2 className="mb-2 text-sm font-bold text-teal">登録している子ども</h2>
           <ul className="space-y-3">
             {data.children.map((c, i) => {
-              const p = childColor(c, i);
+              const p = childColor(data.children, i);
               return (
                 <li key={c.id} data-testid="child-item" className="rounded-[24px] border-2 p-3" style={{ backgroundColor: p.soft, borderColor: p.main }}>
                   <div className="mb-2 flex items-center gap-2">
@@ -84,7 +85,7 @@ export function ChildrenForm() {
                   <ColorPicker
                     legend={`${c.name}の色`}
                     showLegend={false}
-                    value={colorKeyOf(c, i)}
+                    value={resolveColorKeys(data.children)[i]}
                     onChange={(k) => changeColor(c.id, k)}
                     usedBy={usedColors(data.children, c.id)}
                   />

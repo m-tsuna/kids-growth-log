@@ -8,7 +8,7 @@ import { checkRecord } from "../../lib/validate.ts";
 import { mergeRows, parseCsv, toCsv } from "../../lib/csv.ts";
 import { sanitize } from "../../lib/storage.ts";
 import { bandPosition, percentilesAt } from "../../lib/growth.ts";
-import { colorKeyOf, firstUnusedColor } from "../../lib/colors.ts";
+import { colorKeyOf, firstUnusedColor, withResolvedColors } from "../../lib/colors.ts";
 import type { AppData } from "../../lib/types.ts";
 
 // ===== 月齢 =====
@@ -189,9 +189,14 @@ test("成長曲線：帯の中・外", () => {
 });
 
 test("子どもの色：選んだ色を使い、選んでいなければ並び順の色。新しい子は使っていない色", () => {
-  assert.equal(colorKeyOf({ color: "momo" }, 0), "momo");
-  assert.equal(colorKeyOf({}, 1), "sango");
-  // 1人目が「そら」以外を選んでいても、2人目（色なし）は並び順で「さんご」
+  assert.equal(colorKeyOf([{ color: "momo" }], 0), "momo");
+  assert.equal(colorKeyOf([{}, {}], 1), "sango");
+  // 1人目が「さんご」を選び、2人目（CSV から読み込んで色なし）は、同じ色にならず「そら」
+  assert.equal(colorKeyOf([{ color: "sango" }, {}], 1), "sora");
+  // 色なしの子の後ろの子が選んだ色も避ける
+  assert.equal(colorKeyOf([{}, { color: "sora" }], 0), "sango");
+  // 保存するときは全員分の色を書き込む
+  assert.deepEqual(withResolvedColors([{ color: "sango" }, {}]).map((c) => c.color), ["sango", "sora"]);
   assert.equal(firstUnusedColor([]), "sora");
   assert.equal(firstUnusedColor([{ color: "sora" }, { color: "sango" }]), "kusa");
   assert.equal(firstUnusedColor([{ color: "kusa" }]), "sora");

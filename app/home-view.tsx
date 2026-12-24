@@ -35,7 +35,7 @@ export function HomeView() {
 
   const childIndex = Math.max(0, data.children.findIndex((c) => c.id === params.get("child")));
   const child = data.children[childIndex];
-  const color = childColor(child, childIndex);
+  const color = childColor(data.children, childIndex);
   const unit = MEASURE_LABEL[measure].unit;
 
   // この子の、この項目の記録（日付の順）
@@ -75,9 +75,9 @@ export function HomeView() {
             aria-selected={c.id === child.id}
             onClick={() => selectChild(c.id)}
             className={`flex h-12 shrink-0 items-center gap-1.5 rounded-full border-2 pl-1.5 pr-4 text-base ${c.id === child.id ? "font-bold text-ink" : "border-line bg-card text-sub"}`}
-            style={c.id === child.id ? { backgroundColor: childColor(c, i).soft, borderColor: childColor(c, i).main } : undefined}
+            style={c.id === child.id ? { backgroundColor: childColor(data.children, i).soft, borderColor: childColor(data.children, i).main } : undefined}
           >
-            <ChildFace color={childColor(c, i).main} size={34} />
+            <ChildFace color={childColor(data.children, i).main} size={34} />
             {c.name}
           </button>
         ))}

@@ -93,9 +93,9 @@ export function RecordForm() {
               className={`flex h-12 min-w-24 items-center gap-1.5 rounded-full border-2 pl-1.5 pr-4 text-base ${
                 c.id === child.id ? "font-bold text-ink" : "border-line bg-white text-sub"
               }`}
-              style={c.id === child.id ? { backgroundColor: childColor(c, i).soft, borderColor: childColor(c, i).main } : undefined}
+              style={c.id === child.id ? { backgroundColor: childColor(data.children, i).soft, borderColor: childColor(data.children, i).main } : undefined}
             >
-              <ChildFace color={childColor(c, i).main} size={34} />
+              <ChildFace color={childColor(data.children, i).main} size={34} />
               {c.name}
             </button>
           ))}

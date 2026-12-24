@@ -18,6 +18,6 @@ export function useAppData(): { data: AppData; saveError: string | null } {
 }
 
 /** その子の色（登録の画面で選んだ色。選んでいなければ並び順の色） */
-export function childColor(child: Child, index: number) {
-  return CHILD_PALETTE[colorKeyOf(child, index)];
+export function childColor(children: Child[], index: number) {
+  return CHILD_PALETTE[colorKeyOf(children, index)];
 }
