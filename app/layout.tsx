@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { BottomNav } from "@/components/bottom-nav";
+import { RegisterSW } from "@/components/register-sw";
 
 export const metadata: Metadata = {
   title: "成長きろく",
@@ -23,6 +24,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           {children}
         </div>
         <BottomNav />
+        <RegisterSW />
       </body>
     </html>
   );
