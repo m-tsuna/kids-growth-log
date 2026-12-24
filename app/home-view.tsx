@@ -8,7 +8,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { childColor, useAppData } from "@/components/use-app-data";
 import { GrowthChart, type ChartPoint } from "@/components/growth-chart";
-import { CARD } from "@/components/ui";
+import { ChildFace } from "@/components/child-face";
+import { CARD, NOTE_OK, NOTE_WARN } from "@/components/ui";
 import { ageInMonths, daysBetween, formatAge, formatInterval, todayYmd } from "@/lib/age";
 import { bandPosition, maxTableMonths } from "@/lib/growth";
 import { setData } from "@/lib/storage";
@@ -30,11 +31,11 @@ export function HomeView() {
   useEffect(() => {
     if (noChild) router.replace("/children");
   }, [noChild, router]);
-  if (noChild) return <p className="text-slate-500">子どもの登録の画面に移ります…</p>;
+  if (noChild) return <p className="text-sub">子どもの登録の画面に移ります…</p>;
 
   const childIndex = Math.max(0, data.children.findIndex((c) => c.id === params.get("child")));
   const child = data.children[childIndex];
-  const color = childColor(childIndex);
+  const color = childColor(child, childIndex);
   const unit = MEASURE_LABEL[measure].unit;
 
   // この子の、この項目の記録（日付の順）
@@ -73,24 +74,23 @@ export function HomeView() {
             role="tab"
             aria-selected={c.id === child.id}
             onClick={() => selectChild(c.id)}
-            className={`h-12 shrink-0 rounded-full px-5 text-base ${c.id === child.id ? `${childColor(i).tab} font-bold` : "border-2 border-amber-200 bg-white text-slate-700"}`}
+            className={`flex h-12 shrink-0 items-center gap-1.5 rounded-full border-2 pl-1.5 pr-4 text-base ${c.id === child.id ? "font-bold text-ink" : "border-line bg-card text-sub"}`}
+            style={c.id === child.id ? { backgroundColor: childColor(c, i).soft, borderColor: childColor(c, i).main } : undefined}
           >
-            <span aria-hidden className="mr-1">
-              {childColor(i).animal}
-            </span>
+            <ChildFace color={childColor(c, i).main} size={34} />
             {c.name}
           </button>
         ))}
-        <Link href="/children" aria-label="子どもを登録する" className="flex h-12 shrink-0 items-center rounded-full border-2 border-dashed border-amber-300 bg-white/70 px-4 text-amber-700">
+        <Link href="/children" aria-label="子どもを登録する" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-dashed border-[#c9bfa9] text-lg text-sub">
           ＋
         </Link>
       </div>
 
       {saved && (
-        <div role="status" className="flex items-center justify-between gap-2 rounded-2xl border-2 border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
-          <span>🎉 {saved.date} の記録を保存しました</span>
+        <div role="status" className={`flex items-center justify-between gap-2 px-4 py-3 text-sm ${NOTE_OK}`}>
+          <span>✓ {saved.date} の記録を保存しました</span>
           {params.get("new") === "1" && (
-            <button onClick={() => undo(saved)} className="min-h-11 shrink-0 rounded-xl border-2 border-emerald-300 bg-white px-3 font-bold">
+            <button onClick={() => undo(saved)} className="min-h-11 shrink-0 rounded-full border-2 border-[#c3dbbf] bg-white px-4 font-bold">
               取り消す
             </button>
           )}
@@ -98,36 +98,33 @@ export function HomeView() {
       )}
 
       {/* 身長・体重の切り替え */}
-      <div className="grid grid-cols-2 gap-1 rounded-2xl bg-amber-100 p-1" role="tablist" aria-label="項目">
+      <div className="grid grid-cols-2 gap-1 rounded-full border-2 border-line bg-card p-1" role="tablist" aria-label="項目">
         {SHOWN.map((k) => (
           <button
             key={k}
             role="tab"
             aria-selected={measure === k}
             onClick={() => setMeasure(k)}
-            className={`h-11 rounded-xl text-base ${measure === k ? "bg-white font-bold text-pink-600 shadow" : "text-amber-800"}`}
+            className={`h-11 rounded-full text-base ${measure === k ? "bg-teal font-bold text-white" : "text-sub"}`}
           >
-            <span aria-hidden className="mr-1">
-              {k === "height" ? "📏" : "⚖️"}
-            </span>
             {MEASURE_LABEL[k].name}
           </button>
         ))}
       </div>
 
       {/* 最新の値と前回からの伸び */}
-      <section className={`relative rounded-3xl border-2 p-4 ${color.soft}`} data-testid="latest" data-band={latest ? (bandPosition(measure, child.sex, ageInMonths(child.birth, latest.date) ?? -1, latest[measure]!) ?? "") : ""}>
+      <section className="relative overflow-hidden rounded-[28px] border-2 p-4 pr-24" style={{ backgroundColor: color.soft, borderColor: color.main }} data-testid="latest" data-band={latest ? (bandPosition(measure, child.sex, ageInMonths(child.birth, latest.date) ?? -1, latest[measure]!) ?? "") : ""}>
         {latest ? (
           <>
-            <span aria-hidden className="absolute right-4 top-3 text-4xl">
-              {color.animal}
+            <span className="absolute -bottom-2 right-3">
+              <ChildFace color={color.main} size={76} />
             </span>
-            <p className="text-sm">
+            <p className="text-sm text-sub">
               {latest.date}（{formatAge(child.birth, latest.date)}）
             </p>
-            <p className="text-4xl font-bold">
+            <p className="text-4xl font-bold" style={{ color: color.deep }}>
               {formatValue(measure, latest[measure]!)}
-              <span className="ml-1 text-base font-normal">{unit}</span>
+              <span className="ml-1 text-base font-normal text-ink">{unit}</span>
             </p>
             <p className="mt-1 text-base" data-testid="diff">
               {prev ? `前回から ${signed(latest[measure]! - prev[measure]!, measure === "weight" ? 2 : 1)}${unit}（${formatInterval(prev.date, latest.date)}）` : "記録が2回になると、前回からの伸びが出ます"}
@@ -143,16 +140,16 @@ export function HomeView() {
       </section>
 
       <section className={`${CARD} !p-2`}>
-        <GrowthChart measure={measure} sex={child.sex} points={points} maxMonths={maxMonths} color={color.line} highlightId={saved?.id} />
-        <p className="px-2 pb-1 text-xs leading-relaxed text-amber-900/70">
-          みどりの帯は、同じ月齢の{child.sex === "male" ? "男の子" : "女の子"}の94%が入る範囲（母子手帳の帯と同じ）。点線が真ん中です。
+        <GrowthChart measure={measure} sex={child.sex} points={points} maxMonths={maxMonths} color={color.deep} highlightId={saved?.id} />
+        <p className="px-2 pb-1 text-xs leading-relaxed text-sub">
+          砂色の帯は、同じ月齢の{child.sex === "male" ? "男の子" : "女の子"}の94%が入る範囲（母子手帳の帯と同じ）。点線が真ん中です。
           <br />
           成長曲線は目安であり、診断ではありません。気になるときは健診や小児科で相談してください。
         </p>
       </section>
 
-      <Link href={`/record?child=${child.id}`} className="flex h-14 items-center justify-center rounded-2xl border-b-4 border-pink-700 bg-pink-500 text-lg font-bold text-white transition active:translate-y-0.5 active:border-b-2">
-        ✏️ {child.name}の記録をつける
+      <Link href={`/record?child=${child.id}`} className="flex h-14 items-center justify-center rounded-full border-b-4 border-coral-deep bg-coral text-lg font-bold tracking-wider text-white transition active:translate-y-0.5 active:border-b-2">
+        {child.name}の記録をつける
       </Link>
 
       <ExportReminder lastExportAt={data.lastExportAt} today={today} hasRecords={data.records.length > 0} />
@@ -174,7 +171,7 @@ function ExportReminder({ lastExportAt, today, hasRecords }: { lastExportAt: str
     <Link
       href="/backup"
       data-testid="export-reminder"
-      className={`block rounded-2xl px-4 py-3 text-sm ${warn ? "border-2 border-amber-300 bg-amber-50 font-bold text-amber-900" : "text-amber-900/80"}`}
+      className={`block px-4 py-3 text-sm ${warn ? `${NOTE_WARN} font-bold` : "text-sub"}`}
     >
       {days === null ? "まだ書き出していません → 記録を失わないよう、バックアップしておきましょう" : `最後に書き出した日：${days === 0 ? "今日" : `${days}日前`}`}
       {warn && days !== null && " → そろそろバックアップしましょう"}

@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#fff8e7",
+  themeColor: "#f6f2e9",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -25,7 +25,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="ja" className={`${maru.variable} h-full antialiased`}>
-      <body className="min-h-full text-slate-800">
+      <body className="min-h-full">
         <div className="mx-auto max-w-md px-4 pb-28 pt-4" style={{ paddingTop: "max(1rem, env(safe-area-inset-top))" }}>
           {children}
         </div>

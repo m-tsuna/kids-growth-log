@@ -4,11 +4,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { BoxIcon, HomeIcon, PencilIcon } from "@/components/nav-icons";
 
 const ITEMS = [
-  { href: "/", label: "ホーム", icon: "🏠" },
-  { href: "/record", label: "記録する", icon: "✏️" },
-  { href: "/backup", label: "バックアップ", icon: "💾" },
+  { href: "/", label: "ホーム", Icon: HomeIcon },
+  { href: "/record", label: "記録する", Icon: PencilIcon },
+  { href: "/backup", label: "バックアップ", Icon: BoxIcon },
 ] as const;
 
 export function BottomNav() {
@@ -16,7 +17,7 @@ export function BottomNav() {
   return (
     <nav
       aria-label="メニュー"
-      className="fixed inset-x-0 bottom-0 z-10 rounded-t-3xl border-t-2 border-amber-200 bg-white/95 shadow-[0_-4px_12px_rgba(251,191,36,0.2)] backdrop-blur"
+      className="fixed inset-x-0 bottom-0 z-10 rounded-t-[28px] border-t-2 border-line bg-card/95 backdrop-blur"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
       <ul className="mx-auto flex max-w-md gap-1 px-2 py-1">
@@ -28,12 +29,10 @@ export function BottomNav() {
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={`flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-2xl text-xs ${
-                  active ? "bg-yellow-200 font-bold text-amber-900" : "text-slate-500"
+                  active ? "bg-teal font-bold text-white" : "text-sub"
                 }`}
               >
-                <span aria-hidden className="text-xl leading-none">
-                  {item.icon}
-                </span>
+                <item.Icon />
                 {item.label}
               </Link>
             </li>

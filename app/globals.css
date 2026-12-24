@@ -1,5 +1,24 @@
 @import "tailwindcss";
 
+/* 色の名前（水彩の絵本のような、少しくすんだ色）。bg-paper・text-ink のように使う */
+@theme {
+  --color-paper: #f6f2e9; /* 生成りの紙 */
+  --color-card: #fffdf8; /* 枠の中 */
+  --color-ink: #3e4645; /* ふつうの文字 */
+  --color-sub: #7d7366; /* 説明の文字 */
+  --color-line: #e4dbc8; /* 枠の線 */
+  --color-teal: #4f7775; /* 落ち着いた青みどり（メニュー・選んでいるもの） */
+  --color-teal-soft: #e1ebe9;
+  --color-coral: #dc7457; /* いちばん大事なボタン */
+  --color-coral-deep: #ad5039;
+  --color-mustard: #e0b443;
+  --color-mustard-soft: #f8f0da;
+  --color-mustard-deep: #6e5314;
+  --color-sage: #7fb07c;
+  --color-sage-soft: #e9f2e6;
+  --color-sage-deep: #3c5e3e;
+}
+
 @theme inline {
   /* 丸い字体（読み込めないときは端末の標準の文字） */
   --font-sans: var(--font-maru), "Hiragino Maru Gothic ProN", -apple-system, "Hiragino Sans", sans-serif;
@@ -7,10 +26,14 @@
 
 body {
   font-family: var(--font-sans);
-  /* クリーム色に、うすい黄色の水玉 */
-  background-color: #fff8e7;
-  background-image: radial-gradient(#fde68a 1.6px, transparent 1.6px);
-  background-size: 22px 22px;
+  color: var(--color-ink);
+  /* 生成りの紙に、ごく薄い絵の具の粒 */
+  background-color: var(--color-paper);
+  background-image:
+    radial-gradient(rgba(160, 140, 100, 0.09) 1px, transparent 1.2px),
+    radial-gradient(rgba(160, 140, 100, 0.06) 1px, transparent 1.2px);
+  background-size: 17px 17px, 23px 23px;
+  background-position: 0 0, 8px 11px;
   /* iPhone で文字が勝手に大きくならないように */
   -webkit-text-size-adjust: 100%;
 }

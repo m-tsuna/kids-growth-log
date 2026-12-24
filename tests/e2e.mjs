@@ -138,6 +138,24 @@ try {
   );
   check("T2a", "2人のタブが並ぶ", JSON.stringify(tabs) === JSON.stringify(["テスト太郎", "テスト次郎"]), tabs.join("・"));
 
+  // 色：2人目は1人目と違う色で登録され、登録の画面で色を変えるとすぐ保存され、ホームのタブの色も変わる
+  const firstColors = (await stored()).children.map((c) => c.color);
+  await go("/children");
+  await page.waitForSelector("[data-testid=child-item]");
+  const items = await page.$$("[data-testid=child-item]");
+  await (await items[1].$('button[data-color="fuji"]')).click();
+  await sleep(300);
+  const afterColor = (await stored()).children.map((c) => c.color);
+  await go(`/?child=${(await stored()).children[1].id}`);
+  await page.waitForSelector("[data-testid=latest]");
+  const tabBorder = await page.$eval("[role=tablist][aria-label=子ども] [role=tab][aria-selected=true]", (b) => getComputedStyle(b).borderColor);
+  check(
+    "色",
+    "2人の色が違い、色を変えると保存されてタブの色も変わる",
+    firstColors[0] !== firstColors[1] && afterColor[1] === "fuji" && afterColor[0] === firstColors[0] && tabBorder === "rgb(160, 140, 200)",
+    `${firstColors.join("・")} → ${afterColor.join("・")}・${tabBorder}`,
+  );
+
   // T3 記録すると、ホームに戻って新しい点が出る。月齢が正しい
   await openRecord("テスト太郎");
   await setDate("#record-date", "2024-04-01");

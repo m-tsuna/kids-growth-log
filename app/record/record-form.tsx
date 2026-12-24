@@ -10,7 +10,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { childColor, useAppData } from "@/components/use-app-data";
 import { DateField } from "@/components/date-field";
-import { BTN_PRIMARY, BTN_SECONDARY, CARD, INPUT, LABEL } from "@/components/ui";
+import { ChildFace } from "@/components/child-face";
+import { BTN_PRIMARY, BTN_SECONDARY, CARD, INPUT, LABEL, NOTE_WARN } from "@/components/ui";
 import { formatAge, isValidYmd, todayYmd } from "@/lib/age";
 import { checkRecord } from "@/lib/validate";
 import { newId, setData } from "@/lib/storage";
@@ -36,7 +37,7 @@ export function RecordForm() {
   useEffect(() => {
     if (noChild) router.replace("/children");
   }, [noChild, router]);
-  if (noChild) return <p className="text-slate-500">子どもの登録の画面に移ります…</p>;
+  if (noChild) return <p className="text-sub">子どもの登録の画面に移ります…</p>;
 
   const childIndex = Math.max(0, data.children.findIndex((c) => c.id === childId));
   const child = data.children[childIndex];
@@ -89,13 +90,12 @@ export function RecordForm() {
               type="button"
               aria-pressed={c.id === child.id}
               onClick={() => edit(() => setChildId(c.id))}
-              className={`h-12 min-w-24 rounded-2xl px-4 text-base ${
-                c.id === child.id ? `${childColor(i).tab} font-bold` : "border-2 border-amber-200 bg-white"
+              className={`flex h-12 min-w-24 items-center gap-1.5 rounded-full border-2 pl-1.5 pr-4 text-base ${
+                c.id === child.id ? "font-bold text-ink" : "border-line bg-white text-sub"
               }`}
+              style={c.id === child.id ? { backgroundColor: childColor(c, i).soft, borderColor: childColor(c, i).main } : undefined}
             >
-              <span aria-hidden className="mr-1">
-                {childColor(i).animal}
-              </span>
+              <ChildFace color={childColor(c, i).main} size={34} />
               {c.name}
             </button>
           ))}
@@ -116,7 +116,7 @@ export function RecordForm() {
           }
         />
         {isValidYmd(date) && formatAge(child.birth, date) !== "—" && (
-          <p className="mt-1 text-sm text-amber-900">
+          <p className="mt-1 text-sm text-ink">
             このとき {child.name} は <span className="font-bold">{formatAge(child.birth, date)}</span>
           </p>
         )}
@@ -126,7 +126,7 @@ export function RecordForm() {
         <NumberField id="record-height" label="身長" unit="cm" example="85.3" value={height} onChange={(v) => edit(() => setHeight(v))} />
         <NumberField id="record-weight" label="体重" unit="kg" example="12.5" value={weight} onChange={(v) => edit(() => setWeight(v))} />
       </div>
-      <p className="-mt-3 text-xs text-amber-900/70">どちらか1つだけでも保存できます</p>
+      <p className="-mt-3 text-xs text-sub">どちらか1つだけでも保存できます</p>
 
       {result.errors.length > 0 && (height !== "" || weight !== "" || !isValidYmd(date)) && (
         <ul className="space-y-1 text-sm text-red-600">
@@ -139,9 +139,8 @@ export function RecordForm() {
       )}
 
       {confirming && warnings.length > 0 ? (
-        <div role="alert" className="space-y-3 rounded-2xl border-2 border-amber-300 bg-amber-50 p-4">
-          <ul className="space-y-1 text-sm font-bold text-amber-900">
-            <li aria-hidden className="text-2xl">🤔</li>
+        <div role="alert" className={`space-y-3 p-4 ${NOTE_WARN}`}>
+          <ul className="space-y-1 text-sm font-bold">
             {warnings.map((w) => (
               <li key={w}>{w}</li>
             ))}
@@ -150,7 +149,7 @@ export function RecordForm() {
             <button type="button" onClick={() => setConfirming(false)} className={BTN_SECONDARY}>
               直す
             </button>
-            <button type="button" onClick={() => save(true)} className="h-12 w-full rounded-2xl border-b-4 border-amber-700 bg-amber-500 text-base font-bold text-white transition active:translate-y-0.5 active:border-b-2">
+            <button type="button" onClick={() => save(true)} className="h-12 w-full rounded-full border-b-4 border-[#a07a1e] bg-mustard text-base font-bold text-[#3f300a] transition active:translate-y-0.5 active:border-b-2">
               このまま保存
             </button>
           </div>
@@ -167,7 +166,7 @@ export function RecordForm() {
       {saveError && <p className="text-sm text-red-600">{saveError}</p>}
 
       <p className="text-center text-sm">
-        <Link href="/children" className="text-pink-600 underline">
+        <Link href="/children" className="text-teal underline">
           子どもを登録する
         </Link>
       </p>
@@ -191,7 +190,7 @@ function NumberField(props: { id: string; label: string; unit: string; example: 
           onChange={(e) => props.onChange(e.target.value)}
           className={`${INPUT} min-w-0 text-right !text-lg`}
         />
-        <span className="text-amber-900">{props.unit}</span>
+        <span className="text-sub">{props.unit}</span>
       </div>
     </div>
   );

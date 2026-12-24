@@ -1,20 +1,26 @@
-// ページの見出し：1文字ずつ色を変えて、子どもらしくする
+// ページの見出し：落ち着いた文字の下に、三角の旗（ガーランド）を並べる
 
-const COLORS = ["text-pink-500", "text-orange-500", "text-amber-500", "text-emerald-500", "text-sky-500", "text-violet-500"];
+const FLAGS = ["#7fb07c", "#6f9fd1", "#3f5f78", "#e0b443", "#dc7457", "#7fb07c", "#a08cc8"];
 
-export function PageTitle({ text, icon }: { text: string; icon: string }) {
+export function PageTitle({ text }: { text: string }) {
   return (
-    <h1 className="mb-4 flex items-center gap-2 text-2xl font-bold tracking-wide" aria-label={text}>
-      <span aria-hidden className="text-3xl">
-        {icon}
-      </span>
-      <span aria-hidden>
-        {[...text].map((ch, i) => (
-          <span key={i} className={COLORS[i % COLORS.length]}>
-            {ch}
-          </span>
-        ))}
-      </span>
-    </h1>
+    <div className="mb-4">
+      <h1 className="text-2xl font-bold tracking-wider text-ink">{text}</h1>
+      <Garland />
+    </div>
+  );
+}
+
+/** 三角の旗のガーランド（飾り） */
+export function Garland({ className = "" }: { className?: string }) {
+  return (
+    <svg aria-hidden viewBox="0 0 140 18" className={`mt-1 h-4 w-36 ${className}`}>
+      <path d="M2 3 Q70 9 138 3" fill="none" stroke="#8a8174" strokeWidth="1" />
+      {FLAGS.map((c, i) => {
+        const x = 8 + i * 19;
+        const y = 3 + Math.sin((x / 140) * Math.PI) * 3.4;
+        return <path key={i} d={`M${x - 6} ${y} L${x + 6} ${y} L${x} ${y + 11} Z`} fill={c} opacity="0.92" />;
+      })}
+    </svg>
   );
 }

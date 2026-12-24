@@ -8,8 +8,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "子どもの身長・体重を記録して、成長曲線と比べる（記録はこの端末の中だけ）",
     start_url: "/",
     display: "standalone",
-    background_color: "#fff8e7",
-    theme_color: "#fff8e7",
+    background_color: "#f6f2e9",
+    theme_color: "#f6f2e9",
     lang: "ja",
     icons: [
       { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
