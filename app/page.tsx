@@ -1,11 +1,14 @@
 import { Suspense } from "react";
+import { PageTitle } from "@/components/page-title";
+import { Scenery } from "@/components/scenery";
 import { HomeView } from "./home-view";
 
 export default function Home() {
   return (
     <main>
-      <h1 className="mb-3 text-xl font-bold">成長きろく</h1>
-      <Suspense fallback={<p className="text-slate-500">読み込み中…</p>}>
+      <Scenery />
+      <PageTitle text="成長きろく" />
+      <Suspense fallback={<p className="text-sub">読み込み中…</p>}>
         <HomeView />
       </Suspense>
     </main>

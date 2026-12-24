@@ -3,6 +3,7 @@
 // 画面のどこからでも同じデータを見られるよう、読み込んだデータを1つだけ持ち、
 // 変わったら画面に知らせる（useSyncExternalStore で使う）。
 
+import { isChildColorKey } from "./colors.ts";
 import { isValidYmd } from "./age.ts";
 import { EMPTY_DATA, MEASURES, type AppData, type Child, type GrowthRecord } from "./types.ts";
 
@@ -20,7 +21,9 @@ export function sanitize(raw: unknown): AppData {
     if (!c || typeof c !== "object") continue;
     const x = c as Record<string, unknown>;
     if (typeof x.id !== "string" || typeof x.name !== "string" || typeof x.birth !== "string" || !isValidYmd(x.birth)) continue;
-    children.push({ id: x.id, name: x.name, sex: x.sex === "female" ? "female" : "male", birth: x.birth });
+    const child: Child = { id: x.id, name: x.name, sex: x.sex === "female" ? "female" : "male", birth: x.birth };
+    if (isChildColorKey(x.color)) child.color = x.color; // 知らない色の名前なら外す（並び順の色になる）
+    children.push(child);
   }
   const ids = new Set(children.map((c) => c.id));
   const records: GrowthRecord[] = [];

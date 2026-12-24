@@ -8,12 +8,26 @@
 // - 仕組みを変えたら CACHE_NAME の数字を上げる（古い保存は activate で消える）
 // 土台：7-3① ToDo の sw.js（最初の読み込みの部品を画面から受け取る形）
 
-const CACHE_NAME = "growth-shell-v1";
+const CACHE_NAME = "growth-shell-v2";
 const PAGES = ["/", "/record", "/children", "/backup"];
 const NETWORK_TIMEOUT_MS = 3000;
 
-self.addEventListener("install", () => {
-  self.skipWaiting();
+// 新しい版が入るとき、4つのページを自分の保存場所に入れ直してから使い始める
+// （古い版が保存した分は activate で消えるので、ここで入れておかないと次の圏外で開けない）
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    (async () => {
+      const cache = await caches.open(CACHE_NAME);
+      for (const p of PAGES) {
+        try {
+          await cachePage(cache, p);
+        } catch {
+          // 1つ失敗しても続ける（画面から部品の一覧が届いたときにも保存する）
+        }
+      }
+      await self.skipWaiting();
+    })(),
+  );
 });
 
 self.addEventListener("activate", (event) => {

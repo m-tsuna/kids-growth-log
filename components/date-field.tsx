@@ -5,6 +5,7 @@
 // keyup・blur でも badInput を見て「途中です」を知らせる（pitfalls/react-nextjs.md の日付欄の項）。
 
 import { useState } from "react";
+import { INPUT, LABEL } from "@/components/ui";
 
 type Props = {
   id: string;
@@ -23,7 +24,7 @@ export function DateField({ id, label, value, onChange, max }: Props) {
   };
   return (
     <div>
-      <label htmlFor={id} className="mb-1 block text-sm font-bold text-slate-700">
+      <label htmlFor={id} className={LABEL}>
         {label}
       </label>
       <input
@@ -35,7 +36,7 @@ export function DateField({ id, label, value, onChange, max }: Props) {
         onChange={(e) => check(e.currentTarget)}
         onKeyUp={(e) => check(e.currentTarget)}
         onBlur={(e) => check(e.currentTarget)}
-        className="block h-12 w-full rounded-lg border border-slate-300 bg-white px-3 text-base"
+        className={INPUT}
       />
       {incomplete && <p className="mt-1 text-sm text-red-600">日付が途中です → 年・月・日をすべて入れてください</p>}
     </div>

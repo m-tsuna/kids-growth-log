@@ -10,6 +10,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { childColor, useAppData } from "@/components/use-app-data";
 import { DateField } from "@/components/date-field";
+import { ChildFace } from "@/components/child-face";
+import { BTN_PRIMARY, BTN_SECONDARY, CARD, INPUT, LABEL, NOTE_WARN } from "@/components/ui";
 import { formatAge, isValidYmd, todayYmd } from "@/lib/age";
 import { checkRecord } from "@/lib/validate";
 import { newId, setData } from "@/lib/storage";
@@ -35,7 +37,7 @@ export function RecordForm() {
   useEffect(() => {
     if (noChild) router.replace("/children");
   }, [noChild, router]);
-  if (noChild) return <p className="text-slate-500">子どもの登録の画面に移ります…</p>;
+  if (noChild) return <p className="text-sub">子どもの登録の画面に移ります…</p>;
 
   const childIndex = Math.max(0, data.children.findIndex((c) => c.id === childId));
   const child = data.children[childIndex];
@@ -73,14 +75,14 @@ export function RecordForm() {
 
   return (
     <form
-      className="space-y-5 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+      className={`space-y-5 ${CARD}`}
       onSubmit={(e) => {
         e.preventDefault();
         save(false);
       }}
     >
       <fieldset>
-        <legend className="mb-1 text-sm font-bold text-slate-700">だれの記録？</legend>
+        <legend className={LABEL}>だれの記録？</legend>
         <div className="flex flex-wrap gap-2">
           {data.children.map((c, i) => (
             <button
@@ -88,10 +90,12 @@ export function RecordForm() {
               type="button"
               aria-pressed={c.id === child.id}
               onClick={() => edit(() => setChildId(c.id))}
-              className={`h-12 min-w-24 rounded-lg border px-4 text-base ${
-                c.id === child.id ? `${childColor(i).tab} border-transparent font-bold` : "border-slate-300 bg-white"
+              className={`flex h-12 min-w-24 items-center gap-1.5 rounded-full border-2 pl-1.5 pr-4 text-base ${
+                c.id === child.id ? "font-bold text-ink" : "border-line bg-white text-sub"
               }`}
+              style={c.id === child.id ? { backgroundColor: childColor(data.children, i).soft, borderColor: childColor(data.children, i).main } : undefined}
             >
+              <ChildFace color={childColor(data.children, i).main} size={34} />
               {c.name}
             </button>
           ))}
@@ -112,7 +116,7 @@ export function RecordForm() {
           }
         />
         {isValidYmd(date) && formatAge(child.birth, date) !== "—" && (
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-ink">
             このとき {child.name} は <span className="font-bold">{formatAge(child.birth, date)}</span>
           </p>
         )}
@@ -122,7 +126,7 @@ export function RecordForm() {
         <NumberField id="record-height" label="身長" unit="cm" example="85.3" value={height} onChange={(v) => edit(() => setHeight(v))} />
         <NumberField id="record-weight" label="体重" unit="kg" example="12.5" value={weight} onChange={(v) => edit(() => setWeight(v))} />
       </div>
-      <p className="-mt-3 text-xs text-slate-500">どちらか1つだけでも保存できます</p>
+      <p className="-mt-3 text-xs text-sub">どちらか1つだけでも保存できます</p>
 
       {result.errors.length > 0 && (height !== "" || weight !== "" || !isValidYmd(date)) && (
         <ul className="space-y-1 text-sm text-red-600">
@@ -135,17 +139,17 @@ export function RecordForm() {
       )}
 
       {confirming && warnings.length > 0 ? (
-        <div role="alert" className="space-y-3 rounded-lg border border-amber-300 bg-amber-50 p-4">
-          <ul className="space-y-1 text-sm font-bold text-amber-900">
+        <div role="alert" className={`space-y-3 p-4 ${NOTE_WARN}`}>
+          <ul className="space-y-1 text-sm font-bold">
             {warnings.map((w) => (
               <li key={w}>{w}</li>
             ))}
           </ul>
           <div className="grid grid-cols-2 gap-2">
-            <button type="button" onClick={() => setConfirming(false)} className="h-12 rounded-lg border border-slate-300 bg-white text-base">
+            <button type="button" onClick={() => setConfirming(false)} className={BTN_SECONDARY}>
               直す
             </button>
-            <button type="button" onClick={() => save(true)} className="h-12 rounded-lg bg-amber-600 text-base font-bold text-white">
+            <button type="button" onClick={() => save(true)} className="h-12 w-full rounded-full border-b-4 border-[#a07a1e] bg-mustard text-base font-bold text-[#3f300a] transition active:translate-y-0.5 active:border-b-2">
               このまま保存
             </button>
           </div>
@@ -154,7 +158,7 @@ export function RecordForm() {
         <button
           type="submit"
           disabled={!canSave}
-          className="h-12 w-full rounded-lg bg-sky-600 text-base font-bold text-white disabled:bg-slate-300"
+          className={BTN_PRIMARY}
         >
           保存する
         </button>
@@ -162,7 +166,7 @@ export function RecordForm() {
       {saveError && <p className="text-sm text-red-600">{saveError}</p>}
 
       <p className="text-center text-sm">
-        <Link href="/children" className="text-sky-700 underline">
+        <Link href="/children" className="text-teal underline">
           子どもを登録する
         </Link>
       </p>
@@ -173,7 +177,7 @@ export function RecordForm() {
 function NumberField(props: { id: string; label: string; unit: string; example: string; value: string; onChange: (v: string) => void }) {
   return (
     <div>
-      <label htmlFor={props.id} className="mb-1 block text-sm font-bold text-slate-700">
+      <label htmlFor={props.id} className={LABEL}>
         {props.label}
       </label>
       <div className="flex items-center gap-1">
@@ -184,9 +188,9 @@ function NumberField(props: { id: string; label: string; unit: string; example: 
           placeholder={props.example}
           value={props.value}
           onChange={(e) => props.onChange(e.target.value)}
-          className="block h-12 w-full min-w-0 rounded-lg border border-slate-300 px-3 text-right text-lg"
+          className={`${INPUT} min-w-0 text-right !text-lg`}
         />
-        <span className="text-slate-600">{props.unit}</span>
+        <span className="text-sub">{props.unit}</span>
       </div>
     </div>
   );

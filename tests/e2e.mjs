@@ -70,9 +70,11 @@ const bodyText = () => page.evaluate(() => document.body.innerText);
 async function go(p) {
   await page.goto(BASE + p, { waitUntil: "networkidle0" });
 }
+// ボタンの文字を比べるとき、飾りの絵文字（🐻 など）は外す
 async function clickByText(text) {
   const ok = await page.evaluate((t) => {
-    const b = [...document.querySelectorAll("button, a")].find((x) => x.innerText.trim() === t);
+    const norm = (s) => s.replace(/[\p{Extended_Pictographic}\uFE0F]/gu, "").trim();
+    const b = [...document.querySelectorAll("button, a")].find((x) => norm(x.innerText) === t);
     if (b) b.click();
     return Boolean(b);
   }, text);
@@ -131,8 +133,28 @@ try {
   // T2 2人登録してタブで切り替える
   await registerChild("テスト太郎", "2024-04-01");
   await registerChild("テスト次郎", "2025-02-01");
-  const tabs = await page.$$eval("[role=tablist][aria-label=子ども] [role=tab]", (bs) => bs.map((b) => b.innerText));
+  const tabs = await page.$$eval("[role=tablist][aria-label=子ども] [role=tab]", (bs) =>
+    bs.map((b) => b.innerText.replace(/[\p{Extended_Pictographic}\uFE0F]/gu, "").trim()),
+  );
   check("T2a", "2人のタブが並ぶ", JSON.stringify(tabs) === JSON.stringify(["テスト太郎", "テスト次郎"]), tabs.join("・"));
+
+  // 色：2人目は1人目と違う色で登録され、登録の画面で色を変えるとすぐ保存され、ホームのタブの色も変わる
+  const firstColors = (await stored()).children.map((c) => c.color);
+  await go("/children");
+  await page.waitForSelector("[data-testid=child-item]");
+  const items = await page.$$("[data-testid=child-item]");
+  await (await items[1].$('button[data-color="fuji"]')).click();
+  await sleep(300);
+  const afterColor = (await stored()).children.map((c) => c.color);
+  await go(`/?child=${(await stored()).children[1].id}`);
+  await page.waitForSelector("[data-testid=latest]");
+  const tabBorder = await page.$eval("[role=tablist][aria-label=子ども] [role=tab][aria-selected=true]", (b) => getComputedStyle(b).borderColor);
+  check(
+    "色",
+    "2人の色が違い、色を変えると保存されてタブの色も変わる",
+    firstColors[0] !== firstColors[1] && afterColor[1] === "fuji" && afterColor[0] === firstColors[0] && tabBorder === "rgb(160, 140, 200)",
+    `${firstColors.join("・")} → ${afterColor.join("・")}・${tabBorder}`,
+  );
 
   // T3 記録すると、ホームに戻って新しい点が出る。月齢が正しい
   await openRecord("テスト太郎");

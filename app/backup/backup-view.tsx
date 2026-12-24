@@ -6,6 +6,7 @@
 
 import { useRef, useState } from "react";
 import { useAppData } from "@/components/use-app-data";
+import { BTN_PRIMARY, BTN_SECONDARY, CARD, NOTE_OK, NOTE_WARN } from "@/components/ui";
 import { daysBetween, todayYmd } from "@/lib/age";
 import { mergeRows, parseCsv, toCsv } from "@/lib/csv";
 import { getData, newId, setData } from "@/lib/storage";
@@ -99,30 +100,30 @@ export function BackupView() {
 
   return (
     <div className="space-y-4">
-      <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-        <h2 className="text-base font-bold">書き出す</h2>
-        <p className="text-sm text-slate-600">
+      <section className={`space-y-3 ${CARD}`}>
+        <h2 className="text-base font-bold text-teal">書き出す</h2>
+        <p className="text-sm text-sub">
           全員分の記録（{data.children.length}人・{recordCount}件）を1つの CSV ファイルにします。Numbers や Excel でも開けます。
         </p>
-        <p data-testid="last-export" className={`text-sm ${days === null || days > 30 ? "font-bold text-amber-800" : "text-slate-600"}`}>
+        <p data-testid="last-export" className={`text-sm ${days === null || days > 30 ? "font-bold text-mustard-deep" : "text-sub"}`}>
           最後に書き出した日：{days === null ? "まだありません" : days === 0 ? "今日" : `${data.lastExportAt}（${days}日前）`}
         </p>
-        <button onClick={exportCsv} disabled={data.children.length === 0} className="h-12 w-full rounded-lg bg-sky-600 text-base font-bold text-white disabled:bg-slate-300">
+        <button onClick={exportCsv} disabled={data.children.length === 0} className={BTN_PRIMARY}>
           書き出す
         </button>
         {shareFailed && (
-          <div className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          <div className={`space-y-2 p-3 text-sm ${NOTE_WARN}`}>
             <p>共有の画面を開けませんでした → 下のボタンでダウンロードしてください</p>
-            <button onClick={() => download(makeFile())} className="h-11 w-full rounded-lg border border-amber-400 bg-white font-bold">
+            <button onClick={() => download(makeFile())} className="h-11 w-full rounded-full border-2 border-[#e9d08c] bg-white font-bold">
               ダウンロードする
             </button>
           </div>
         )}
       </section>
 
-      <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-        <h2 className="text-base font-bold">読み込む</h2>
-        <p className="text-sm text-slate-600">
+      <section className={`space-y-3 ${CARD}`}>
+        <h2 className="text-base font-bold text-teal">読み込む</h2>
+        <p className="text-sm text-sub">
           このアプリで書き出した CSV を選びます。今の記録は消えません。同じ子・同じ日の記録は、ファイルの値で置き換えます。
         </p>
         <input
@@ -137,13 +138,13 @@ export function BackupView() {
             if (file) void importCsv(file);
           }}
         />
-        <button onClick={() => fileInput.current?.click()} className="h-12 w-full rounded-lg border border-sky-600 bg-white text-base font-bold text-sky-700">
+        <button onClick={() => fileInput.current?.click()} className={BTN_SECONDARY}>
           ファイルを選んで読み込む
         </button>
       </section>
 
       {message && (
-        <div role={message.kind === "error" ? "alert" : "status"} className={`rounded-lg p-4 text-sm ${message.kind === "error" ? "bg-red-50 text-red-800" : "bg-emerald-50 text-emerald-900"}`}>
+        <div role={message.kind === "error" ? "alert" : "status"} className={`rounded-2xl border-2 p-4 text-sm ${message.kind === "error" ? "border-red-200 bg-red-50 text-red-800" : NOTE_OK}`}>
           {message.lines.map((l) => (
             <p key={l}>{l}</p>
           ))}
