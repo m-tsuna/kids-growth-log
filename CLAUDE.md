@@ -11,7 +11,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 進捗
 
-- いま：MVP を公開済み（2026-12-24）https://kids-growth-log.vercel.app ／ GitHub m-tsuna/kids-growth-log。次は本人の確認（T12〜T14）・過去の記録の移し替え（T16）→ v1.0 をブランチで
+- いま：MVP を公開済み（2026-12-24）https://kids-growth-log.vercel.app ／ GitHub m-tsuna/kids-growth-log。2026-12-25 に PR #1（絵本のような見た目・子どもの色を選ぶ F-19）をマージ。次は本人の確認（T12〜T14）・過去の記録の移し替え（T16）→ v1.0 をブランチで
 - 細かい経緯・記事の材料は `作業記録.md`
 
 ## 使う技術
