@@ -1,6 +1,8 @@
 // 受け入れテスト（requirements.md 12章の T1〜T11）を、画面に出さない Chrome で自動で行う
 // 使い方：npm run build のあと  npm run test:e2e
 //   テスト用のサーバー（3211番）はこのスクリプトが立て、終わったら必ず止める
+// 公開 URL で試す：npm run test:e2e -- https://kids-growth-log.vercel.app
+//   （サーバーを止められないので、T11 圏外は手元だけで試す）
 // データはすべて、にせの子ども「テスト太郎」「テスト次郎」。本物の記録は使わない。
 
 import puppeteer from "puppeteer-core";
@@ -11,7 +13,8 @@ import path from "node:path";
 
 // ===== 設定 =====
 const PORT = 3211;
-const BASE = `http://localhost:${PORT}`;
+const REMOTE = process.argv[2] ?? null;
+const BASE = REMOTE ?? `http://localhost:${PORT}`;
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const ARGS = ["--disable-component-update", "--disable-background-networking", "--no-first-run"];
 
@@ -25,6 +28,7 @@ function check(no, name, ok, detail = "") {
 // ----- テスト用サーバー（落ちても必ず止める） -----
 let server = null;
 async function startServer() {
+  if (REMOTE) return;
   server = spawn("node_modules/.bin/next", ["start", "-p", String(PORT)], { stdio: "ignore" });
   for (let i = 0; i < 50; i++) {
     try {
@@ -247,7 +251,8 @@ try {
   }
   check("見た目", "4つの画面が横にはみ出さない", overflow.length === 0, overflow.join(" "));
 
-  // T11 圏外：一度開いたあと、サーバーを止めても開けて記録できる
+  // T11 圏外：一度開いたあと、サーバーを止めても開けて記録できる（手元だけ）
+  if (REMOTE) throw new Error("SKIP_T11");
   await go("/");
   await page.evaluate(() => navigator.serviceWorker.ready);
   await sleep(3000); // Service Worker が4つのページを保存し終わるのを待つ
@@ -267,8 +272,13 @@ try {
 
   check("エラー", "画面でエラーが出ていない", pageErrors.length === 0, pageErrors.join(" / "));
 } catch (e) {
+  if (e?.message === "SKIP_T11") {
+    console.log("（T11 圏外は公開 URL では試さない）");
+    check("エラー", "画面でエラーが出ていない", pageErrors.length === 0, pageErrors.join(" / "));
+  } else {
   console.error("テストが途中で止まりました：", e);
   check("途中", "最後まで流れた", false, String(e?.message ?? e));
+  }
 } finally {
   await browser.close();
   stopServer();
