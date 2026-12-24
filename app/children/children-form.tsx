@@ -50,7 +50,8 @@ export function ChildrenForm() {
   function register() {
     if (!ready || sex === null) return;
     const child: Child = { id: newId(), name: trimmed, sex, birth, color };
-    if (setData({ ...data, children: withResolvedColors([...data.children, child]) })) {
+    // 前からいる子の色を先に決めてから足す（新しい子の色のせいで、前からいる子の色が変わらないように）
+    if (setData({ ...data, children: [...withResolvedColors(data.children), child] })) {
       router.push(`/?child=${child.id}`);
     }
   }
