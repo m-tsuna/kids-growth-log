@@ -70,9 +70,11 @@ const bodyText = () => page.evaluate(() => document.body.innerText);
 async function go(p) {
   await page.goto(BASE + p, { waitUntil: "networkidle0" });
 }
+// ボタンの文字を比べるとき、飾りの絵文字（🐻 など）は外す
 async function clickByText(text) {
   const ok = await page.evaluate((t) => {
-    const b = [...document.querySelectorAll("button, a")].find((x) => x.innerText.trim() === t);
+    const norm = (s) => s.replace(/[\p{Extended_Pictographic}\uFE0F]/gu, "").trim();
+    const b = [...document.querySelectorAll("button, a")].find((x) => norm(x.innerText) === t);
     if (b) b.click();
     return Boolean(b);
   }, text);
@@ -131,7 +133,9 @@ try {
   // T2 2人登録してタブで切り替える
   await registerChild("テスト太郎", "2024-04-01");
   await registerChild("テスト次郎", "2025-02-01");
-  const tabs = await page.$$eval("[role=tablist][aria-label=子ども] [role=tab]", (bs) => bs.map((b) => b.innerText));
+  const tabs = await page.$$eval("[role=tablist][aria-label=子ども] [role=tab]", (bs) =>
+    bs.map((b) => b.innerText.replace(/[\p{Extended_Pictographic}\uFE0F]/gu, "").trim()),
+  );
   check("T2a", "2人のタブが並ぶ", JSON.stringify(tabs) === JSON.stringify(["テスト太郎", "テスト次郎"]), tabs.join("・"));
 
   // T3 記録すると、ホームに戻って新しい点が出る。月齢が正しい

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { childColor, useAppData } from "@/components/use-app-data";
 import { DateField } from "@/components/date-field";
+import { BTN_PRIMARY, CARD, INPUT, LABEL } from "@/components/ui";
 import { daysBetween, formatAge, isValidYmd, todayYmd } from "@/lib/age";
 import { newId, setData } from "@/lib/storage";
 import type { Sex } from "@/lib/types";
@@ -40,15 +41,19 @@ export function ChildrenForm() {
   return (
     <div className="space-y-6">
       {data.children.length === 0 ? (
-        <p className="rounded-lg bg-sky-50 p-4 text-sm leading-relaxed text-sky-900">
+        <p className="rounded-3xl border-2 border-sky-200 bg-sky-50 p-4 text-sm leading-relaxed text-sky-900">
+          <span aria-hidden className="mr-1 text-lg">👋</span>
           はじめに、記録する子どもを登録してください。記録はこの端末の中にだけ保存され、インターネットには送られません。
         </p>
       ) : (
         <section>
-          <h2 className="mb-2 text-sm font-bold text-slate-600">登録している子ども</h2>
+          <h2 className="mb-2 text-sm font-bold text-amber-900">登録している子ども</h2>
           <ul className="space-y-2">
             {data.children.map((c, i) => (
-              <li key={c.id} className={`rounded-lg border px-4 py-3 ${childColor(i).soft}`}>
+              <li key={c.id} className={`rounded-2xl border-2 px-4 py-3 ${childColor(i).soft}`}>
+                <span aria-hidden className="mr-1">
+                  {childColor(i).animal}
+                </span>
                 <span className="font-bold">{c.name}</span>
                 <span className="ml-2 text-sm">
                   {c.sex === "male" ? "男の子" : "女の子"}・{c.birth} 生まれ（{formatAge(c.birth, today)}）
@@ -60,15 +65,15 @@ export function ChildrenForm() {
       )}
 
       <form
-        className="space-y-5 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+        className={`space-y-5 ${CARD}`}
         onSubmit={(e) => {
           e.preventDefault();
           register();
         }}
       >
-        <h2 className="font-bold">{data.children.length === 0 ? "1人目を登録" : "もう1人登録"}</h2>
+        <h2 className="font-bold text-amber-900">{data.children.length === 0 ? "1人目を登録" : "もう1人登録"}</h2>
         <div>
-          <label htmlFor="child-name" className="mb-1 block text-sm font-bold text-slate-700">
+          <label htmlFor="child-name" className={LABEL}>
             呼び名
           </label>
           <input
@@ -77,13 +82,13 @@ export function ChildrenForm() {
             onChange={(e) => setName(e.target.value)}
             placeholder="例）上の子"
             autoComplete="off"
-            className="block h-12 w-full rounded-lg border border-slate-300 px-3 text-base"
+            className={INPUT}
           />
-          <p className="mt-1 text-xs text-slate-500">本名でなくてかまいません</p>
+          <p className="mt-1 text-xs text-amber-900/70">本名でなくてかまいません</p>
         </div>
 
         <fieldset>
-          <legend className="mb-1 text-sm font-bold text-slate-700">性別（成長曲線が男女で違うため）</legend>
+          <legend className={LABEL}>性別（成長曲線が男女で違うため）</legend>
           <div className="grid grid-cols-2 gap-2">
             {(
               [
@@ -96,8 +101,8 @@ export function ChildrenForm() {
                 type="button"
                 aria-pressed={sex === value}
                 onClick={() => setSex(value)}
-                className={`h-12 rounded-lg border text-base ${
-                  sex === value ? "border-sky-600 bg-sky-600 font-bold text-white" : "border-slate-300 bg-white"
+                className={`h-12 rounded-2xl text-base ${
+                  sex === value ? "border-b-4 border-sky-600 bg-sky-400 font-bold text-white" : "border-2 border-amber-200 bg-white"
                 }`}
               >
                 {label}
@@ -129,7 +134,7 @@ export function ChildrenForm() {
         <button
           type="submit"
           disabled={!ready}
-          className="h-12 w-full rounded-lg bg-sky-600 text-base font-bold text-white disabled:bg-slate-300"
+          className={BTN_PRIMARY}
         >
           登録する
         </button>

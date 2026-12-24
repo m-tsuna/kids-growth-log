@@ -1,12 +1,16 @@
 @import "tailwindcss";
 
 @theme inline {
-  /* 日本語が読みやすい、端末の標準の文字 */
-  --font-sans: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+  /* 丸い字体（読み込めないときは端末の標準の文字） */
+  --font-sans: var(--font-maru), "Hiragino Maru Gothic ProN", -apple-system, "Hiragino Sans", sans-serif;
 }
 
 body {
   font-family: var(--font-sans);
+  /* クリーム色に、うすい黄色の水玉 */
+  background-color: #fff8e7;
+  background-image: radial-gradient(#fde68a 1.6px, transparent 1.6px);
+  background-size: 22px 22px;
   /* iPhone で文字が勝手に大きくならないように */
   -webkit-text-size-adjust: 100%;
 }

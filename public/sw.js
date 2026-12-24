@@ -8,7 +8,7 @@
 // - 仕組みを変えたら CACHE_NAME の数字を上げる（古い保存は activate で消える）
 // 土台：7-3① ToDo の sw.js（最初の読み込みの部品を画面から受け取る形）
 
-const CACHE_NAME = "growth-shell-v1";
+const CACHE_NAME = "growth-shell-v2";
 const PAGES = ["/", "/record", "/children", "/backup"];
 const NETWORK_TIMEOUT_MS = 3000;
 

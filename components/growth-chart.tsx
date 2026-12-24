@@ -1,7 +1,7 @@
 "use client";
 
 // 成長曲線のグラフ（F-05）
-// 薄い帯：3〜97パーセンタイル（同じ月齢の子の94%が入る範囲。母子手帳の帯と同じ）
+// 薄いみどりの帯：3〜97パーセンタイル（同じ月齢の子の94%が入る範囲。母子手帳の帯と同じ）
 // 少し濃い帯：10〜90パーセンタイル、点線：50パーセンタイル（真ん中）
 // 色の付いた点と線：この子の記録
 
@@ -53,7 +53,7 @@ export function GrowthChart({ measure, sex, points, maxMonths, color, highlightI
     <div className="h-72 w-full" data-testid="growth-chart">
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart margin={{ top: 8, right: 12, bottom: 4, left: -12 }}>
-          <CartesianGrid stroke="#e2e8f0" />
+          <CartesianGrid stroke="#fef3c7" />
           <XAxis
             type="number"
             dataKey="m"
@@ -61,12 +61,12 @@ export function GrowthChart({ measure, sex, points, maxMonths, color, highlightI
             ticks={ticks(maxMonths)}
             tickFormatter={(m: number) => tickLabel(m, maxMonths)}
             allowDataOverflow
-            tick={{ fontSize: 11 }}
+            tick={{ fontSize: 11, fill: "#92400e" }}
           />
-          <YAxis type="number" domain={[yMin, yMax]} allowDataOverflow tick={{ fontSize: 11 }} width={44} />
-          <Area data={band} dataKey="outer" stroke="none" fill="#bae6fd" fillOpacity={0.6} activeDot={false} isAnimationActive={false} />
-          <Area data={band} dataKey="inner" stroke="none" fill="#7dd3fc" fillOpacity={0.45} activeDot={false} isAnimationActive={false} />
-          <Line data={band} dataKey="mid" stroke="#0369a1" strokeDasharray="4 4" strokeWidth={1} dot={false} activeDot={false} isAnimationActive={false} />
+          <YAxis type="number" domain={[yMin, yMax]} allowDataOverflow tick={{ fontSize: 11, fill: "#92400e" }} width={44} />
+          <Area data={band} dataKey="outer" stroke="none" fill="#bbf7d0" fillOpacity={0.7} activeDot={false} isAnimationActive={false} />
+          <Area data={band} dataKey="inner" stroke="none" fill="#86efac" fillOpacity={0.45} activeDot={false} isAnimationActive={false} />
+          <Line data={band} dataKey="mid" stroke="#16a34a" strokeDasharray="4 4" strokeWidth={1} dot={false} activeDot={false} isAnimationActive={false} />
           <Line
             data={points}
             dataKey="v"

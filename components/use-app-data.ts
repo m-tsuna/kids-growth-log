@@ -16,12 +16,12 @@ export function useAppData(): { data: AppData; saveError: string | null } {
   return { data, saveError };
 }
 
-/** 子どもごとの色（取り違えないよう、上の子・下の子で色を分ける） */
+/** 子どもごとの色と動物の印（取り違えないよう、上の子・下の子で色と印を分ける） */
 export const CHILD_COLORS = [
-  { tab: "bg-sky-600 text-white", soft: "bg-sky-50 text-sky-800 border-sky-200", line: "#0284c7" },
-  { tab: "bg-orange-500 text-white", soft: "bg-orange-50 text-orange-800 border-orange-200", line: "#ea580c" },
-  { tab: "bg-emerald-600 text-white", soft: "bg-emerald-50 text-emerald-800 border-emerald-200", line: "#059669" },
-  { tab: "bg-violet-600 text-white", soft: "bg-violet-50 text-violet-800 border-violet-200", line: "#7c3aed" },
+  { animal: "🐻", tab: "bg-sky-400 text-white border-b-4 border-sky-600", soft: "bg-sky-50 text-sky-900 border-sky-200", line: "#0ea5e9" },
+  { animal: "🐰", tab: "bg-orange-400 text-white border-b-4 border-orange-600", soft: "bg-orange-50 text-orange-900 border-orange-200", line: "#f97316" },
+  { animal: "🐸", tab: "bg-emerald-400 text-white border-b-4 border-emerald-600", soft: "bg-emerald-50 text-emerald-900 border-emerald-200", line: "#10b981" },
+  { animal: "🐼", tab: "bg-violet-400 text-white border-b-4 border-violet-600", soft: "bg-violet-50 text-violet-900 border-violet-200", line: "#8b5cf6" },
 ] as const;
 
 export function childColor(index: number) {
