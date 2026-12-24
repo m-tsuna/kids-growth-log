@@ -1,0 +1,97 @@
+"use client";
+
+// 成長曲線のグラフ（F-05）
+// 薄い帯：3〜97パーセンタイル（同じ月齢の子の94%が入る範囲。母子手帳の帯と同じ）
+// 少し濃い帯：10〜90パーセンタイル、点線：50パーセンタイル（真ん中）
+// 色の付いた点と線：この子の記録
+
+import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, XAxis, YAxis } from "recharts";
+import { bandRows } from "@/lib/growth";
+import type { Measure } from "@/lib/growth-data";
+import type { Sex } from "@/lib/types";
+
+export type ChartPoint = { m: number; v: number; id: string };
+
+type Props = {
+  measure: Measure;
+  sex: Sex;
+  points: ChartPoint[];
+  /** 横の軸の右端（月齢） */
+  maxMonths: number;
+  color: string;
+  /** 大きく見せる点（保存したばかりの記録） */
+  highlightId?: string | null;
+};
+
+/** 横の軸の目盛り：2歳までは3か月ごと、それより先は1歳ごと */
+function ticks(max: number): number[] {
+  const step = max <= 24 ? 3 : 12;
+  const out: number[] = [];
+  for (let m = 0; m <= max; m += step) out.push(m);
+  return out;
+}
+
+function tickLabel(m: number, max: number): string {
+  if (max <= 24) return m === 0 ? "0" : m % 12 === 0 ? `${m / 12}歳` : `${m}か月`;
+  return `${m / 12}歳`;
+}
+
+export function GrowthChart({ measure, sex, points, maxMonths, color, highlightId }: Props) {
+  const band = bandRows(measure, sex, maxMonths).map((r) => ({
+    m: r[0],
+    outer: [r[1], r[7]] as [number, number],
+    inner: [r[2], r[6]] as [number, number],
+    mid: r[4],
+  }));
+  const inRange = band.filter((b) => b.m <= maxMonths + 6);
+  const values = [...inRange.flatMap((b) => b.outer), ...points.map((p) => p.v)];
+  const step = measure === "weight" ? 1 : 5;
+  const yMin = Math.max(0, Math.floor(Math.min(...values) / step) * step);
+  const yMax = Math.ceil(Math.max(...values) / step) * step;
+
+  return (
+    <div className="h-72 w-full" data-testid="growth-chart">
+      <ResponsiveContainer width="100%" height="100%">
+        <ComposedChart margin={{ top: 8, right: 12, bottom: 4, left: -12 }}>
+          <CartesianGrid stroke="#e2e8f0" />
+          <XAxis
+            type="number"
+            dataKey="m"
+            domain={[0, maxMonths]}
+            ticks={ticks(maxMonths)}
+            tickFormatter={(m: number) => tickLabel(m, maxMonths)}
+            allowDataOverflow
+            tick={{ fontSize: 11 }}
+          />
+          <YAxis type="number" domain={[yMin, yMax]} allowDataOverflow tick={{ fontSize: 11 }} width={44} />
+          <Area data={band} dataKey="outer" stroke="none" fill="#bae6fd" fillOpacity={0.6} activeDot={false} isAnimationActive={false} />
+          <Area data={band} dataKey="inner" stroke="none" fill="#7dd3fc" fillOpacity={0.45} activeDot={false} isAnimationActive={false} />
+          <Line data={band} dataKey="mid" stroke="#0369a1" strokeDasharray="4 4" strokeWidth={1} dot={false} activeDot={false} isAnimationActive={false} />
+          <Line
+            data={points}
+            dataKey="v"
+            stroke={color}
+            strokeWidth={2}
+            activeDot={false}
+            isAnimationActive={false}
+            dot={(p: { cx?: number; cy?: number; payload?: ChartPoint }) => {
+              const big = p.payload?.id === highlightId;
+              return (
+                <circle
+                  key={p.payload?.id}
+                  cx={p.cx}
+                  cy={p.cy}
+                  r={big ? 7 : 4}
+                  fill={big ? "#fff" : color}
+                  stroke={color}
+                  strokeWidth={big ? 3 : 1}
+                  data-record={p.payload?.id}
+                />
+              );
+            }}
+          />
+        </ComposedChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}

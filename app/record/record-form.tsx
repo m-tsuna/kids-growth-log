@@ -1,0 +1,193 @@
+"use client";
+
+// 記録する（F-03・F-04）：子ども → 測った日 → 身長 → 体重 → 保存
+// - 必須（日付・身長か体重のどちらか）が入るまで保存を押せない
+// - ありえなさそうな値は一言聞き、「このまま保存」も選べる
+// - 保存したらホームに戻り、新しい点を見せる
+
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
+import { childColor, useAppData } from "@/components/use-app-data";
+import { DateField } from "@/components/date-field";
+import { formatAge, isValidYmd, todayYmd } from "@/lib/age";
+import { checkRecord } from "@/lib/validate";
+import { newId, setData } from "@/lib/storage";
+import type { GrowthRecord } from "@/lib/types";
+
+export function RecordForm() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const { data, saveError } = useAppData();
+  const [today] = useState(() => todayYmd());
+
+  const fromUrl = data.children.find((c) => c.id === params.get("child"))?.id;
+  const [childId, setChildId] = useState(fromUrl ?? data.children[0]?.id ?? "");
+  const [date, setDate] = useState(today);
+  const [dateIncomplete, setDateIncomplete] = useState(false);
+  const [height, setHeight] = useState("");
+  const [weight, setWeight] = useState("");
+  /** 確認の文を出している最中か（出したあとに値を変えたら消す） */
+  const [confirming, setConfirming] = useState(false);
+
+  // 子どもが1人もいなければ、登録の画面へ案内する
+  const noChild = data.children.length === 0;
+  useEffect(() => {
+    if (noChild) router.replace("/children");
+  }, [noChild, router]);
+  if (noChild) return <p className="text-slate-500">子どもの登録の画面に移ります…</p>;
+
+  const childIndex = Math.max(0, data.children.findIndex((c) => c.id === childId));
+  const child = data.children[childIndex];
+  const others = data.records.filter((r) => r.childId === child.id && r.date !== date);
+  const sameDay = data.records.find((r) => r.childId === child.id && r.date === date);
+  const result = checkRecord({ date, height, weight }, child.birth, others, today);
+  const warnings = [...result.warnings];
+  if (sameDay) {
+    const before = [sameDay.height !== undefined && `身長 ${sameDay.height}cm`, sameDay.weight !== undefined && `体重 ${sameDay.weight}kg`]
+      .filter(Boolean)
+      .join("・");
+    warnings.push(`この日の記録（${before}）がもうあります。入れた値で置き換えます`);
+  }
+  const canSave = result.errors.length === 0 && !dateIncomplete;
+
+  function save(force: boolean) {
+    if (!canSave) return;
+    if (warnings.length > 0 && !force) {
+      setConfirming(true);
+      return;
+    }
+    // 同じ日の記録があれば、入れた項目だけ置き換える（入れていない項目は残す）
+    const record: GrowthRecord = sameDay ? { ...sameDay, ...result.values } : { id: newId(), childId: child.id, date, ...result.values };
+    const records = sameDay ? data.records.map((r) => (r.id === sameDay.id ? record : r)) : [...data.records, record];
+    if (setData({ ...data, records })) {
+      // 新しい記録だけ「取り消す」を出す（置き換えたときは元の値に戻せないため）
+      router.push(`/?child=${child.id}&saved=${record.id}${sameDay ? "" : "&new=1"}`);
+    }
+  }
+
+  const edit = (fn: () => void) => {
+    fn();
+    setConfirming(false);
+  };
+
+  return (
+    <form
+      className="space-y-5 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save(false);
+      }}
+    >
+      <fieldset>
+        <legend className="mb-1 text-sm font-bold text-slate-700">だれの記録？</legend>
+        <div className="flex flex-wrap gap-2">
+          {data.children.map((c, i) => (
+            <button
+              key={c.id}
+              type="button"
+              aria-pressed={c.id === child.id}
+              onClick={() => edit(() => setChildId(c.id))}
+              className={`h-12 min-w-24 rounded-lg border px-4 text-base ${
+                c.id === child.id ? `${childColor(i).tab} border-transparent font-bold` : "border-slate-300 bg-white"
+              }`}
+            >
+              {c.name}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+
+      <div>
+        <DateField
+          id="record-date"
+          label="測った日"
+          value={date}
+          max={today}
+          onChange={(v, bad) =>
+            edit(() => {
+              setDate(v);
+              setDateIncomplete(bad);
+            })
+          }
+        />
+        {isValidYmd(date) && formatAge(child.birth, date) !== "—" && (
+          <p className="mt-1 text-sm text-slate-600">
+            このとき {child.name} は <span className="font-bold">{formatAge(child.birth, date)}</span>
+          </p>
+        )}
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        <NumberField id="record-height" label="身長" unit="cm" example="85.3" value={height} onChange={(v) => edit(() => setHeight(v))} />
+        <NumberField id="record-weight" label="体重" unit="kg" example="12.5" value={weight} onChange={(v) => edit(() => setWeight(v))} />
+      </div>
+      <p className="-mt-3 text-xs text-slate-500">どちらか1つだけでも保存できます</p>
+
+      {result.errors.length > 0 && (height !== "" || weight !== "" || !isValidYmd(date)) && (
+        <ul className="space-y-1 text-sm text-red-600">
+          {result.errors
+            .filter((e) => !(e.startsWith("身長か体重") && height === "" && weight === ""))
+            .map((e) => (
+              <li key={e}>{e}</li>
+            ))}
+        </ul>
+      )}
+
+      {confirming && warnings.length > 0 ? (
+        <div role="alert" className="space-y-3 rounded-lg border border-amber-300 bg-amber-50 p-4">
+          <ul className="space-y-1 text-sm font-bold text-amber-900">
+            {warnings.map((w) => (
+              <li key={w}>{w}</li>
+            ))}
+          </ul>
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => setConfirming(false)} className="h-12 rounded-lg border border-slate-300 bg-white text-base">
+              直す
+            </button>
+            <button type="button" onClick={() => save(true)} className="h-12 rounded-lg bg-amber-600 text-base font-bold text-white">
+              このまま保存
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button
+          type="submit"
+          disabled={!canSave}
+          className="h-12 w-full rounded-lg bg-sky-600 text-base font-bold text-white disabled:bg-slate-300"
+        >
+          保存する
+        </button>
+      )}
+      {saveError && <p className="text-sm text-red-600">{saveError}</p>}
+
+      <p className="text-center text-sm">
+        <Link href="/children" className="text-sky-700 underline">
+          子どもを登録する
+        </Link>
+      </p>
+    </form>
+  );
+}
+
+function NumberField(props: { id: string; label: string; unit: string; example: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <div>
+      <label htmlFor={props.id} className="mb-1 block text-sm font-bold text-slate-700">
+        {props.label}
+      </label>
+      <div className="flex items-center gap-1">
+        <input
+          id={props.id}
+          inputMode="decimal"
+          autoComplete="off"
+          placeholder={props.example}
+          value={props.value}
+          onChange={(e) => props.onChange(e.target.value)}
+          className="block h-12 w-full min-w-0 rounded-lg border border-slate-300 px-3 text-right text-lg"
+        />
+        <span className="text-slate-600">{props.unit}</span>
+      </div>
+    </div>
+  );
+}

@@ -42,3 +42,12 @@ export const MEASURE_LABEL: Record<MeasureKey, { name: string; unit: string }> =
   chest: { name: "胸囲", unit: "cm" },
   foot: { name: "足のサイズ", unit: "cm" },
 };
+
+/** 値の見せ方（身長などは小数1けた、体重は小数2けたまで。76 → 76.0、9.45 → 9.45） */
+export function formatValue(key: MeasureKey, n: number): string {
+  if (key === "weight") {
+    const two = n.toFixed(2);
+    return two.endsWith("0") ? n.toFixed(1) : two;
+  }
+  return n.toFixed(1);
+}

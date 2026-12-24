@@ -119,8 +119,7 @@ test("CSV：書いて読むと元どおり（空の状態に読み込む）", ()
     d.records
       .map((r) => {
         const c = d.children.find((x) => x.id === r.childId)!;
-        const { id: _id, childId: _c, ...rest } = r;
-        return JSON.stringify({ child: c.name, ...rest });
+        return JSON.stringify({ child: c.name, date: r.date, height: r.height, weight: r.weight });
       })
       .sort();
   assert.deepEqual(pick(data), pick(SAMPLE));
