@@ -8,6 +8,7 @@ import { checkRecord } from "../../lib/validate.ts";
 import { mergeRows, parseCsv, toCsv } from "../../lib/csv.ts";
 import { sanitize } from "../../lib/storage.ts";
 import { bandPosition, percentilesAt } from "../../lib/growth.ts";
+import { checkChild, removeChild, restoreChild } from "../../lib/children.ts";
 import { colorKeyOf, firstUnusedColor, withResolvedColors } from "../../lib/colors.ts";
 import type { AppData } from "../../lib/types.ts";
 
@@ -216,3 +217,33 @@ test("保存したデータの色：知らない色の名前は外し、子ど�
   assert.equal(data.children[1].color, undefined);
 });
 
+
+test("子どもの確かめ：明日以降・同じ子はだめ。直している本人とは比べない", () => {
+  const kids = [{ id: "a", name: "テスト太郎", sex: "male" as const, birth: "2024-05-10" }];
+  assert.equal(checkChild({ name: "テスト太郎", birth: "2024-05-10" }, kids, "2026-01-01").length, 1);
+  assert.equal(checkChild({ name: "テスト太郎", birth: "2024-05-10" }, kids, "2026-01-01", "a").length, 0);
+  assert.equal(checkChild({ name: "テスト次郎", birth: "2026-01-02" }, kids, "2026-01-01").length, 1);
+});
+
+test("子どもの削除：その子の記録だけ消え、残った子の色は変わらず、元に戻せる", () => {
+  const data: AppData = {
+    children: [
+      { id: "a", name: "テスト太郎", sex: "male", birth: "2024-05-10" },
+      { id: "b", name: "テスト次郎", sex: "male", birth: "2025-03-01" },
+    ],
+    records: [
+      { id: "1", childId: "a", date: "2025-05-10", height: 74.5 },
+      { id: "2", childId: "b", date: "2025-05-10", height: 60 },
+    ],
+    lastExportAt: null,
+  };
+  const colorOfB = colorKeyOf(data.children, 1);
+  const result = removeChild(data, "a")!;
+  assert.deepEqual(result.data.records.map((r) => r.id), ["2"]);
+  assert.equal(colorKeyOf(result.data.children, 0), colorOfB);
+  const back = restoreChild(result.data, result.removed);
+  assert.deepEqual(back.children.map((c) => c.id), ["a", "b"]);
+  assert.deepEqual(back.records.map((r) => r.id).sort(), ["1", "2"]);
+  assert.equal(restoreChild(back, result.removed), back);
+  assert.equal(removeChild(data, "ない"), null);
+});

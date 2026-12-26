@@ -26,7 +26,6 @@ export function RecordForm() {
   const fromUrl = data.children.find((c) => c.id === params.get("child"))?.id;
   const [childId, setChildId] = useState(fromUrl ?? data.children[0]?.id ?? "");
   const [date, setDate] = useState(today);
-  const [dateIncomplete, setDateIncomplete] = useState(false);
   const [height, setHeight] = useState("");
   const [weight, setWeight] = useState("");
   /** 確認の文を出している最中か（出したあとに値を変えたら消す） */
@@ -51,7 +50,7 @@ export function RecordForm() {
       .join("・");
     warnings.push(`この日の記録（${before}）がもうあります。入れた値で置き換えます`);
   }
-  const canSave = result.errors.length === 0 && !dateIncomplete;
+  const canSave = result.errors.length === 0;
 
   function save(force: boolean) {
     if (!canSave) return;
@@ -76,10 +75,8 @@ export function RecordForm() {
   return (
     <form
       className={`space-y-5 ${CARD}`}
-      onSubmit={(e) => {
-        e.preventDefault();
-        save(false);
-      }}
+      // Enter では保存しない（入れている途中の Enter で保存されないように）。ボタンを押したときだけ
+      onSubmit={(e) => e.preventDefault()}
     >
       <fieldset>
         <legend className={LABEL}>だれの記録？</legend>
@@ -107,13 +104,8 @@ export function RecordForm() {
           id="record-date"
           label="測った日"
           value={date}
-          max={today}
-          onChange={(v, bad) =>
-            edit(() => {
-              setDate(v);
-              setDateIncomplete(bad);
-            })
-          }
+          today={today}
+          onChange={(v) => edit(() => setDate(v))}
         />
         {isValidYmd(date) && formatAge(child.birth, date) !== "—" && (
           <p className="mt-1 text-sm text-ink">
@@ -156,7 +148,9 @@ export function RecordForm() {
         </div>
       ) : (
         <button
-          type="submit"
+          type="button"
+          data-testid="save"
+          onClick={() => save(false)}
           disabled={!canSave}
           className={BTN_PRIMARY}
         >

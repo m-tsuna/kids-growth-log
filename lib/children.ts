@@ -1,0 +1,39 @@
+// 子どもの登録・直し・削除で使う計算（画面とは別にして、単体テストできるようにする）
+
+import { daysBetween, isValidYmd } from "./age.ts";
+import { withResolvedColors } from "./colors.ts";
+import type { AppData, Child, GrowthRecord } from "./types.ts";
+
+export const NAME_MAX = 20;
+
+/** 登録・直しの欄の値を確かめる。exceptId は直している本人（同じ子の確かめから除く） */
+export function checkChild(input: { name: string; birth: string }, children: Child[], today: string, exceptId?: string): string[] {
+  const name = input.name.trim();
+  const problems: string[] = [];
+  if (name.length > NAME_MAX) problems.push(`呼び名は${NAME_MAX}文字までにしてください`);
+  if (isValidYmd(input.birth) && daysBetween(today, input.birth) > 0) problems.push("生年月日が明日以降になっています");
+  if (children.some((c) => c.id !== exceptId && c.name === name && c.birth === input.birth)) problems.push("同じ呼び名・生年月日の子が、もう登録されています");
+  return problems;
+}
+
+/** 削除した子と記録（「元に戻す」で使う） */
+export type RemovedChild = { child: Child; index: number; records: GrowthRecord[] };
+
+/** 子どもと、その子の記録を消す。残った子の色が変わらないよう、先に全員の色を決めておく */
+export function removeChild(data: AppData, id: string): { data: AppData; removed: RemovedChild } | null {
+  const children = withResolvedColors(data.children);
+  const index = children.findIndex((c) => c.id === id);
+  if (index < 0) return null;
+  return {
+    data: { ...data, children: children.filter((c) => c.id !== id), records: data.records.filter((r) => r.childId !== id) },
+    removed: { child: children[index], index, records: data.records.filter((r) => r.childId === id) },
+  };
+}
+
+/** 削除した子と記録を、元の並び順に戻す */
+export function restoreChild(data: AppData, removed: RemovedChild): AppData {
+  if (data.children.some((c) => c.id === removed.child.id)) return data; // もう戻っている
+  const children = [...data.children];
+  children.splice(removed.index, 0, removed.child);
+  return { ...data, children, records: [...data.records, ...removed.records] };
+}

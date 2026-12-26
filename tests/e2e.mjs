@@ -80,16 +80,12 @@ async function clickByText(text) {
   }, text);
   if (!ok) throw new Error(`「${text}」が見つかりません`);
 }
-// 日付欄に値を入れる（React に伝わるよう、元の setter で入れて input イベントを送る）
-async function setDate(selector, value) {
-  await page.$eval(
-    selector,
-    (el, v) => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, v);
-      el.dispatchEvent(new Event("input", { bubbles: true }));
-    },
-    value,
-  );
+// 日付（年・月・日の3つの選ぶ欄）を選ぶ
+async function setDate(id, value) {
+  const [y, m, d] = value.split("-").map((x) => String(Number(x)));
+  await page.select(`${id}-y`, y);
+  await page.select(`${id}-m`, m);
+  await page.select(`${id}-d`, d);
 }
 async function registerChild(name, birth) {
   await go("/children");
@@ -102,7 +98,7 @@ async function registerChild(name, birth) {
 }
 async function openRecord(childName) {
   await go("/record");
-  await page.waitForSelector("#record-date");
+  await page.waitForSelector("#record-date-y");
   await clickByText(childName);
 }
 async function fillRecord(date, height, weight) {
@@ -143,7 +139,10 @@ try {
   await go("/children");
   await page.waitForSelector("[data-testid=child-item]");
   const items = await page.$$("[data-testid=child-item]");
+  await (await items[1].$("button[aria-expanded]")).click();
+  await page.waitForSelector("#edit-name");
   await (await items[1].$('button[data-color="fuji"]')).click();
+  await clickByText("直した内容を保存する");
   await sleep(300);
   const afterColor = (await stored()).children.map((c) => c.color);
   await go(`/?child=${(await stored()).children[1].id}`);
@@ -154,6 +153,34 @@ try {
     "2人の色が違い、色を変えると保存されてタブの色も変わる",
     firstColors[0] !== firstColors[1] && afterColor[1] === "fuji" && afterColor[0] === firstColors[0] && tabBorder === "rgb(160, 140, 200)",
     `${firstColors.join("・")} → ${afterColor.join("・")}・${tabBorder}`,
+  );
+
+  // T17 入れている途中の Enter では登録されない・途中の日付では登録を押せない・その月に無い日は選び直し
+  await go("/children");
+  await page.waitForSelector("#child-name");
+  await page.type("#child-name", "テスト三郎");
+  await clickByText("男の子");
+  const submitDisabled = () => page.evaluate(() => [...document.querySelectorAll("button")].find((b) => b.innerText.trim() === "登録する").disabled);
+  await page.select("#child-birth-y", "2024");
+  await page.select("#child-birth-m", "1");
+  const partial = await submitDisabled();
+  const partialText = await bodyText();
+  await page.select("#child-birth-d", "31");
+  const full = await submitDisabled();
+  await page.focus("#child-birth-d");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  await page.focus("#child-name");
+  await page.keyboard.press("Enter");
+  await sleep(300);
+  const afterEnter = (await stored()).children.length;
+  await page.select("#child-birth-m", "2");
+  const feb = await page.$eval("#child-birth-d", (e) => ({ value: e.value, last: e.options[e.options.length - 1].value }));
+  check(
+    "T17",
+    "Enter では登録されず、途中の日付では押せない。2月に変えると31日は選び直し（うるう年は29日まで）",
+    partial && partialText.includes("日も選んでください") && !full && afterEnter === 2 && feb.value === "" && feb.last === "29" && (await submitDisabled()),
+    `Enter のあと${afterEnter}人・2月の最後は${feb.last}日`,
   );
 
   // T3 記録すると、ホームに戻って新しい点が出る。月齢が正しい
@@ -215,7 +242,7 @@ try {
 
   // T7 何も入れずに保存しようとすると、押せない
   await openRecord("テスト太郎");
-  const disabled = await page.$eval("button[type=submit]", (b) => b.disabled);
+  const disabled = await page.$eval("[data-testid=save]", (b) => b.disabled);
   check("T7", "何も入れないと保存ボタンを押せない", disabled === true);
 
   // T8 書き出す
@@ -255,6 +282,50 @@ try {
   const afterTwice = await stored();
   check("T9", "読み込むと元どおり・2回目は置き換えだけ", same && afterTwice.records.length === before.records.length && msg2.includes("新しい記録 0件"), msg2);
 
+  // T18 子どもの情報を直す・削除する・元に戻す（記録も一緒に戻る）
+  await go("/children");
+  await page.waitForSelector("[data-testid=child-item]");
+  const openFirst = async () => {
+    await page.click("[data-testid=child-item] button[aria-expanded]");
+    await page.waitForSelector("#edit-name");
+  };
+  await openFirst();
+  await setDate("#edit-birth", "2024-03-31");
+  await clickByText("直した内容を保存する");
+  await sleep(300);
+  const edited = await stored();
+  await openFirst();
+  await setDate("#edit-birth", "2024-04-01");
+  await clickByText("直した内容を保存する");
+  await sleep(300);
+  await openFirst();
+  await clickByText("この子を削除する…");
+  await page.waitForSelector("[role=alert]");
+  const ask = await page.$eval("[role=alert]", (e) => e.innerText);
+  const beforeDelete = await stored();
+  await clickByText("削除する");
+  await sleep(300);
+  const deleted = await stored();
+  await clickByText("元に戻す");
+  await sleep(300);
+  const restored = await stored();
+  check(
+    "T18",
+    "生年月日を直せる。削除は確かめてから行い、記録ごと元に戻せる",
+    edited.children[0].birth === "2024-03-31" &&
+      edited.records.length === before.records.length &&
+      ask.includes("テスト太郎") &&
+      ask.includes("記録 4件") &&
+      beforeDelete.children.length === 2 &&
+      deleted.children.length === 1 &&
+      deleted.records.length === 0 &&
+      JSON.stringify(restored.children) === JSON.stringify(beforeDelete.children) &&
+      restored.records.length === beforeDelete.records.length,
+    ask.split("\n")[0],
+  );
+  await go("/backup");
+  await page.waitForSelector("[data-testid=import-input]");
+
   // T10 形の違うファイルは読み込まず、今の記録は変わらない
   const memo = path.join(tmp, "memo.csv");
   fs.writeFileSync(memo, "これはただのメモです\n買い物：牛乳\n");
@@ -283,7 +354,7 @@ try {
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.waitForSelector("[data-testid=latest]", { timeout: 15000 });
   await page.click('nav a[href="/record"]');
-  await page.waitForSelector("#record-date", { timeout: 15000 });
+  await page.waitForSelector("#record-date-y", { timeout: 15000 });
   await clickByText("テスト次郎");
   await fillRecord("2025-03-01", "", "4.2");
   await clickByText("保存する");
