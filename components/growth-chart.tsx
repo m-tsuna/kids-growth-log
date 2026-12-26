@@ -18,6 +18,8 @@ type Props = {
   /** 横の軸の右端（月齢） */
   maxMonths: number;
   color: string;
+  /** 細い線で重ねる、きょうだいの記録 */
+  overlays?: { id: string; color: string; points: ChartPoint[] }[];
   /** 大きく見せる点（保存したばかりの記録） */
   highlightId?: string | null;
 };
@@ -46,7 +48,7 @@ function yTicks(min: number, max: number): number[] {
   return out;
 }
 
-export function GrowthChart({ measure, sex, points, maxMonths, color, highlightId }: Props) {
+export function GrowthChart({ measure, sex, points, maxMonths, color, overlays = [], highlightId }: Props) {
   const band = bandRows(measure, sex, maxMonths).map((r) => ({
     m: r[0],
     outer: [r[1], r[7]] as [number, number],
@@ -54,9 +56,10 @@ export function GrowthChart({ measure, sex, points, maxMonths, color, highlightI
     mid: r[4],
   }));
   const inRange = band.filter((b) => b.m <= maxMonths + 6);
-  const shown = points.filter((p) => p.m <= maxMonths);
+  const inside = (list: ChartPoint[]) => list.filter((p) => p.m <= maxMonths);
   // 期間の外へ続く線を右端まで引けるよう、1つ先の点まで渡す（点そのものは描かない）
-  const line = points.slice(0, shown.length + 1);
+  const toLine = (list: ChartPoint[]) => list.slice(0, inside(list).length + 1);
+  const shown = [...inside(points), ...overlays.flatMap((o) => inside(o.points))];
   const values = [...inRange.flatMap((b) => b.outer), ...shown.map((p) => p.v)];
   const step = measure === "weight" || measure === "foot" ? 1 : 5;
   // 帯の無い足のサイズは、記録の上下に1cm ずつ余白を付ける（記録がまだ無ければ 8〜16cm）
@@ -82,8 +85,22 @@ export function GrowthChart({ measure, sex, points, maxMonths, color, highlightI
           <Area data={band} dataKey="outer" stroke="none" fill="#efe3c6" fillOpacity={0.85} activeDot={false} isAnimationActive={false} />
           <Area data={band} dataKey="inner" stroke="none" fill="#e2cfa3" fillOpacity={0.6} activeDot={false} isAnimationActive={false} />
           <Line data={band} dataKey="mid" stroke="#9a8460" strokeDasharray="4 4" strokeWidth={1} dot={false} activeDot={false} isAnimationActive={false} />
+          {overlays.map((o) => (
+            <Line
+              key={o.id}
+              data={toLine(o.points)}
+              dataKey="v"
+              stroke={o.color}
+              strokeWidth={1.5}
+              activeDot={false}
+              isAnimationActive={false}
+              dot={(p: { cx?: number; cy?: number; payload?: ChartPoint }) =>
+                p.payload && p.payload.m > maxMonths ? <g key={p.payload.id} /> : <circle key={p.payload?.id} cx={p.cx} cy={p.cy} r={2} fill={o.color} data-overlay={o.id} />
+              }
+            />
+          ))}
           <Line
-            data={line}
+            data={toLine(points)}
             dataKey="v"
             stroke={color}
             strokeWidth={2.5}
