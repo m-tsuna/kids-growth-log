@@ -12,6 +12,7 @@ import { checkChild, countBeforeBirth, removeChild, restoreChild } from "../../l
 import { defaultFace, faceOf } from "../../lib/faces.ts";
 import { colorKeyOf, firstUnusedColor, withResolvedColors } from "../../lib/colors.ts";
 import type { AppData } from "../../lib/types.ts";
+import { newestFirst, removeRecord, replaceRecord, restoreRecord, sameDayRecord } from "../../lib/records.ts";
 
 // ===== 月齢 =====
 test("月齢：生まれた日は0歳0か月0日", () => {
@@ -293,4 +294,21 @@ test("確かめ：0 とけた外れの値は保存させない（CSV が読み�
     assert.equal(checkRecord({ date: "2025-04-01", [k]: "8531250000" }, "2024-04-01", [], "2026-01-01").errors.length, 1, k);
   }
   assert.equal(checkRecord({ date: "2025-04-01", weight: "12500" }, "2024-04-01", [], "2026-01-01").errors.length, 0); // g で入れた体重は聞くだけ
+});
+
+test("記録の直し・削除：元に戻せる。その日に別の記録ができていたら、今の記録を消さないよう戻さない", () => {
+  const child = { id: "c", name: "テスト太郎", sex: "male" as const, birth: "2024-04-01" };
+  const a = { id: "a", childId: "c", date: "2025-01-01", height: 70 };
+  const b = { id: "b", childId: "c", date: "2025-02-01", height: 71 };
+  const data = { children: [child], records: [a, b], lastExportAt: null };
+  assert.deepEqual(newestFirst(data.records, "c").map((r) => r.id), ["b", "a"]);
+  const edited = replaceRecord(data, { ...a, height: 72 });
+  assert.equal(edited.records[0].height, 72);
+  assert.deepEqual(restoreRecord(edited, a), data);
+  const removed = removeRecord(data, "a");
+  assert.deepEqual(restoreRecord(removed, a)?.records, [b, a]);
+  assert.equal(restoreRecord({ ...removed, records: [b, { ...a, id: "x" }] }, a), null); // 同じ日に別の記録
+  assert.equal(restoreRecord({ ...removed, children: [] }, a), null); // その子がもういない
+  assert.equal(sameDayRecord(data.records, "c", "2025-01-01", "a"), undefined);
+  assert.equal(sameDayRecord(data.records, "c", "2025-02-01", "a")?.id, "b");
 });
