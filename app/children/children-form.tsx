@@ -4,11 +4,12 @@
 // 削除は一言確かめてから行い、消したあとも「元に戻す」で記録ごと戻せる
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { childColor, useAppData } from "@/components/use-app-data";
+import { useLeaveCount, useToday } from "@/components/use-page-state";
 import { ChildFace } from "@/components/child-face";
 import { BTN_SECONDARY, CARD, NOTE_OK, NOTE_WARN } from "@/components/ui";
-import { formatAge, todayYmd } from "@/lib/age";
+import { formatAge } from "@/lib/age";
 import { countBeforeBirth, removeChild, restoreChild, type RemovedChild } from "@/lib/children";
 import { firstUnusedColor, resolveColorKeys, withResolvedColors } from "@/lib/colors";
 import { getData, newId, setData } from "@/lib/storage";
@@ -18,12 +19,23 @@ import { ChildFields, type ChildInput } from "./child-fields";
 export function ChildrenForm() {
   const router = useRouter();
   const { data, saveError } = useAppData();
-  const [today] = useState(() => todayYmd());
+  const today = useToday();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  // 削除した子と記録。ほかの操作をしても「元に戻す」が消えないよう、知らせとは別に持つ（最後が一番新しい）
+  // 削除した子と記録。ほかの操作をしても「元に戻す」が消えないよう、知らせとは別に持つ（最後が一番新しい）。
+  // 押し間違いで失わないよう、閉じるボタンは付けない
   const [removed, setRemoved] = useState<RemovedChild[]>([]);
+  const leaveCount = useLeaveCount();
+  // 画面を離れたら、直しかけ・知らせも閉じる
+  useLayoutEffect(
+    () => () => {
+      setEditingId(null);
+      setConfirmingDelete(false);
+      setNotice(null);
+    },
+    [],
+  );
   const lastRemoved = removed.at(-1);
 
   // 直している子がいなくなったら（ほかのタブで消したときなど）、直す画面を閉じた扱いにする
@@ -159,7 +171,7 @@ export function ChildrenForm() {
       {/* 直している間は、入れる欄が2つ並ばないように登録の枠を隠す（外すと、入れかけの内容が消えるので hidden にする） */}
       <section hidden={editing !== null} className={`space-y-5 ${CARD}`}>
           <h2 className="font-bold text-ink">{data.children.length === 0 ? "1人目を登録" : "もう1人登録"}</h2>
-          <ChildFields idPrefix="child" defaultColor={firstUnusedColor(data.children)} siblings={data.children} today={today} submitLabel="登録する" onSubmit={register} />
+          <ChildFields key={leaveCount} idPrefix="child" defaultColor={firstUnusedColor(data.children)} siblings={data.children} today={today} submitLabel="登録する" onSubmit={register} />
       </section>
 
       {/* 知らせは、長い画面のどこにいても見えるよう、下のメニューのすぐ上に固定する */}
@@ -187,7 +199,6 @@ export function ChildrenForm() {
               <button type="button" onClick={() => undo(lastRemoved)} className="min-h-11 shrink-0 rounded-full border-2 border-[#c3dbbf] bg-white px-4 font-bold">
                 元に戻す
               </button>
-              <CloseButton onClick={() => setRemoved((list) => list.slice(0, -1))} />
             </div>
           )}
         </div>

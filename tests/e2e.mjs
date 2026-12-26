@@ -352,6 +352,41 @@ try {
   await go("/backup");
   await page.waitForSelector("[data-testid=import-input]");
 
+  // T20 画面の中のリンクで移ると、前の入力が残らない（読み込み直さずに移る）
+  const menu = async (href, wait) => {
+    await page.click(`nav a[href="${href}"]`);
+    await page.waitForSelector(wait, { visible: true });
+    await sleep(300);
+  };
+  const value = (sel) => page.$eval(sel, (e) => e.value);
+  await menu("/", "[data-testid=latest]");
+  const selected = () => page.evaluate(() => [...document.querySelectorAll("form button[aria-pressed=true]")].find((b) => b.checkVisibility())?.innerText.trim());
+  await clickByText("テスト次郎");
+  await sleep(300);
+  await clickByText("テスト次郎の記録をつける");
+  await page.waitForSelector("#record-weight", { visible: true });
+  const pick1 = await selected();
+  await page.type("#record-weight", "4.2");
+  await menu("/", "[data-testid=latest]");
+  await clickByText("テスト太郎");
+  await sleep(300);
+  await clickByText("テスト太郎の記録をつける");
+  await page.waitForSelector("#record-weight", { visible: true });
+  await sleep(300);
+  const pick2 = await selected();
+  const leftover = await value("#record-weight");
+  await menu("/", "[data-testid=latest]");
+  await page.click('a[aria-label="子どもを登録する"]');
+  await page.waitForSelector("#child-name", { visible: true });
+  await page.type("#child-name", "入れかけ");
+  await menu("/", "[data-testid=latest]");
+  await page.click('a[aria-label="子どもを登録する"]');
+  await page.waitForSelector("#child-name", { visible: true });
+  await sleep(300);
+  const leftName = await value("#child-name");
+  check("T20", "画面を移ると入れかけが空になり、押した子の記録になる", pick1 === "テスト次郎" && pick2 === "テスト太郎" && leftover === "" && leftName === "", `${pick1}→${pick2}・残り「${leftover}${leftName}」`);
+  await menu("/backup", "[data-testid=last-export]");
+
   // T10 形の違うファイルは読み込まず、今の記録は変わらない
   const memo = path.join(tmp, "memo.csv");
   fs.writeFileSync(memo, "これはただのメモです\n買い物：牛乳\n");
