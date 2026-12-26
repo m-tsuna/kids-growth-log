@@ -206,8 +206,8 @@ test("子どもの色：選んだ色を使い、選んでいなければ並び�
 test("保存したデータの色：知らない色の名前は外し、子どもは残す", () => {
   const data = sanitize({
     children: [
-      { id: "a", name: "テスト太郎", sex: "male", birth: "2023-05-10", color: "fuji" },
-      { id: "b", name: "テスト次郎", sex: "male", birth: "2025-03-01", color: "ないいろ" },
+      { id: "a", name: "テスト太郎", sex: "male", birth: "2023-05-10", color: "fuji", face: "kuma" },
+      { id: "b", name: "テスト次郎", sex: "male", birth: "2025-03-01", color: "ないいろ", face: "toString" },
     ],
     records: [],
     lastExportAt: null,
@@ -215,6 +215,8 @@ test("保存したデータの色：知らない色の名前は外し、子ど�
   assert.equal(data.children[0].color, "fuji");
   assert.equal(data.children.length, 2);
   assert.equal(data.children[1].color, undefined);
+  assert.equal(data.children[0].face, "kuma");
+  assert.equal(data.children[1].face, undefined); // 知らない顔の名前なら外す
 });
 
 

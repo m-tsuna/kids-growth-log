@@ -4,6 +4,7 @@
 // 変わったら画面に知らせる（useSyncExternalStore で使う）。
 
 import { isChildColorKey } from "./colors.ts";
+import { isFaceKey } from "./faces.ts";
 import { isValidYmd } from "./age.ts";
 import { EMPTY_DATA, MEASURES, type AppData, type Child, type GrowthRecord } from "./types.ts";
 
@@ -23,6 +24,7 @@ export function sanitize(raw: unknown): AppData {
     if (typeof x.id !== "string" || typeof x.name !== "string" || typeof x.birth !== "string" || !isValidYmd(x.birth)) continue;
     const child: Child = { id: x.id, name: x.name, sex: x.sex === "female" ? "female" : "male", birth: x.birth };
     if (isChildColorKey(x.color)) child.color = x.color; // 知らない色の名前なら外す（並び順の色になる）
+    if (isFaceKey(x.face)) child.face = x.face;
     children.push(child);
   }
   const ids = new Set(children.map((c) => c.id));

@@ -1,17 +1,19 @@
 "use client";
 
-// 子どもの情報の入れる欄（登録と直しで同じものを使う）：呼び名 → 性別 → 生年月日 → 色
+// 子どもの情報の入れる欄（登録と直しで同じものを使う）：呼び名 → 性別 → 生年月日 → 色 → 顔
 
 import { useState } from "react";
 import { ColorPicker } from "@/components/color-picker";
+import { FacePicker } from "@/components/face-picker";
 import { DateField } from "@/components/date-field";
 import { BTN_PRIMARY, INPUT, LABEL } from "@/components/ui";
 import { formatAge, isValidYmd } from "@/lib/age";
 import { checkChild } from "@/lib/children";
 import { resolveColorKeys, type ChildColorKey } from "@/lib/colors";
+import { DEFAULT_FACE, type FaceKey } from "@/lib/faces";
 import type { Child, Sex } from "@/lib/types";
 
-export type ChildInput = Omit<Child, "id" | "color"> & { color: ChildColorKey };
+export type ChildInput = Omit<Child, "id" | "color" | "face"> & { color: ChildColorKey; face: FaceKey };
 
 type Props = {
   idPrefix: string;
@@ -40,6 +42,7 @@ export function ChildFields({ idPrefix, initial, defaultColor, siblings, today, 
   const [sex, setSex] = useState<Sex | null>(initial?.sex ?? null);
   const [birth, setBirth] = useState(initial?.birth ?? "");
   const [pickedColor, setPickedColor] = useState<ChildColorKey | null>(null);
+  const [face, setFace] = useState<FaceKey>(initial?.face ?? DEFAULT_FACE);
   const color = pickedColor ?? defaultColor;
 
   const problems = checkChild({ name, birth }, siblings, today, initial?.id);
@@ -88,7 +91,9 @@ export function ChildFields({ idPrefix, initial, defaultColor, siblings, today, 
         )}
       </div>
 
-      <ColorPicker legend="色（グラフの線やマークの色）" value={color} onChange={setPickedColor} usedBy={usedColors(siblings, initial?.id)} />
+      <ColorPicker legend="色（グラフの線やマークの色）" value={color} onChange={setPickedColor} usedBy={usedColors(siblings, initial?.id)} face={face} />
+
+      <FacePicker value={face} color={color} onChange={setFace} />
 
       {problems.length > 0 && (
         <ul className="space-y-1 text-sm text-red-600">
@@ -102,7 +107,7 @@ export function ChildFields({ idPrefix, initial, defaultColor, siblings, today, 
         type="button"
         disabled={!ready}
         onClick={() => {
-          if (ready && sex !== null) onSubmit({ name: name.trim(), sex, birth, color });
+          if (ready && sex !== null) onSubmit({ name: name.trim(), sex, birth, color, face });
         }}
         className={BTN_PRIMARY}
       >

@@ -1,6 +1,7 @@
 // アプリ全体で使うデータの形
 
 import type { ChildColorKey } from "./colors.ts";
+import type { FaceKey } from "./faces.ts";
 
 export type Sex = "male" | "female";
 
@@ -14,6 +15,8 @@ export type Child = {
   birth: string;
   /** 画面で使う色（選んでいなければ並び順の色）。CSV には入れない */
   color?: ChildColorKey;
+  /** 顔のマーク（選んでいなければ「にっこり」）。CSV には入れない */
+  face?: FaceKey;
 };
 
 /** 測った値の項目（MVP では身長・体重だけを画面で使う） */

@@ -3,6 +3,7 @@
 // 子どもの色を選ぶ部品（6色。押した瞬間に顔の髪の色が変わる）
 
 import { ChildFace } from "@/components/child-face";
+import type { FaceKey } from "@/lib/faces";
 import { CHILD_COLOR_KEYS, CHILD_PALETTE, type ChildColorKey } from "@/lib/colors";
 
 type Props = {
@@ -12,14 +13,15 @@ type Props = {
   onChange: (key: ChildColorKey) => void;
   /** ほかの子が使っている色（「〇〇と同じ色」と知らせる） */
   usedBy?: Partial<Record<ChildColorKey, string>>;
-  showLegend?: boolean;
+  /** 見本に使う顔（今選んでいる顔） */
+  face?: FaceKey;
 };
 
-export function ColorPicker({ legend, value, onChange, usedBy = {}, showLegend = true }: Props) {
+export function ColorPicker({ legend, value, onChange, usedBy = {}, face }: Props) {
   const same = usedBy[value];
   return (
     <fieldset>
-      <legend className={showLegend ? "mb-1 block text-sm font-bold text-teal" : "sr-only"}>{legend}</legend>
+      <legend className="mb-1 block text-sm font-bold text-teal">{legend}</legend>
       <div className="grid grid-cols-6 gap-1">
         {CHILD_COLOR_KEYS.map((k) => {
           const p = CHILD_PALETTE[k];
@@ -35,7 +37,7 @@ export function ColorPicker({ legend, value, onChange, usedBy = {}, showLegend =
               className={`flex min-h-14 flex-col items-center justify-center rounded-2xl border-2 text-[11px] ${on ? "font-bold" : "border-transparent text-sub"}`}
               style={on ? { borderColor: p.main, backgroundColor: p.soft, color: p.deep } : undefined}
             >
-              <ChildFace color={p.main} size={30} />
+              <ChildFace color={p.main} face={face} size={30} />
               {p.name}
             </button>
           );

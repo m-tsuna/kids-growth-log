@@ -97,7 +97,7 @@ export function ChildrenForm() {
               return (
                 <li key={c.id} data-testid="child-item" className="rounded-[24px] border-2 p-3" style={{ backgroundColor: p.soft, borderColor: p.main }}>
                   <div className="flex items-center gap-2">
-                    <ChildFace color={p.main} size={40} />
+                    <ChildFace color={p.main} face={c.face} size={40} />
                     <div className="min-w-0 flex-1">
                       <span className="font-bold [overflow-wrap:anywhere]">{c.name}</span>
                       <span className="block text-xs text-sub">

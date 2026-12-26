@@ -92,7 +92,7 @@ export function RecordForm() {
               }`}
               style={c.id === child.id ? { backgroundColor: childColor(data.children, i).soft, borderColor: childColor(data.children, i).main } : undefined}
             >
-              <ChildFace color={childColor(data.children, i).main} size={34} />
+              <ChildFace color={childColor(data.children, i).main} face={c.face} size={34} />
               {c.name}
             </button>
           ))}
