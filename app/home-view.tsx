@@ -10,6 +10,7 @@ import { childColor, useAppData } from "@/components/use-app-data";
 import { useToday } from "@/components/use-page-state";
 import { GrowthChart, type ChartPoint } from "@/components/growth-chart";
 import { ChildFace } from "@/components/child-face";
+import { faceOf } from "@/lib/faces";
 import { CARD, NOTE_OK, NOTE_WARN } from "@/components/ui";
 import { ageInMonths, daysBetween, formatAge, formatInterval } from "@/lib/age";
 import { bandPosition, maxTableMonths } from "@/lib/growth";
@@ -78,7 +79,7 @@ export function HomeView() {
             className={`flex h-12 shrink-0 items-center gap-1.5 rounded-full border-2 pl-1.5 pr-4 text-base ${c.id === child.id ? "font-bold text-ink" : "border-line bg-card text-sub"}`}
             style={c.id === child.id ? { backgroundColor: childColor(data.children, i).soft, borderColor: childColor(data.children, i).main } : undefined}
           >
-            <ChildFace color={childColor(data.children, i).main} size={34} />
+            <ChildFace color={childColor(data.children, i).main} face={faceOf(c, today)} size={34} />
             {c.name}
           </button>
         ))}
@@ -118,7 +119,7 @@ export function HomeView() {
         {latest ? (
           <>
             <span className="absolute -bottom-2 right-3">
-              <ChildFace color={color.main} size={76} />
+              <ChildFace color={color.main} face={faceOf(child, today)} size={76} />
             </span>
             <p className="text-sm text-sub">
               {latest.date}（{formatAge(child.birth, latest.date)}）
