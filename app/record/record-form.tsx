@@ -73,7 +73,7 @@ function RecordFormBody() {
     const records = sameDay ? data.records.map((r) => (r.id === sameDay.id ? record : r)) : [...data.records, record];
     if (setData({ ...data, records })) {
       // 新しい記録だけ「取り消す」を出す（置き換えたときは元の値に戻せないため）
-      router.push(`/?child=${child.id}&saved=${record.id}&show=${MEASURES.filter((k) => result.values[k] !== undefined).join(".")}${sameDay ? "" : "&new=1"}`);
+      router.push(`/?child=${child.id}&saved=${record.id}&show=${MEASURES.filter((k) => result.values[k] !== undefined).join(".")}&at=${newId()}${sameDay ? "" : "&new=1"}`);
     }
   }
 

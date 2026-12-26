@@ -439,6 +439,43 @@ try {
     JSON.stringify([head, chest, foot]) === JSON.stringify([["頭囲", true, 2], ["胸囲", "inside", 2, true], ["足", true, 0]]) && r21.head === 46 && r21.chest === 47 && r21.foot === 13,
     JSON.stringify([head, chest, foot]),
   );
+  // 子を切り替えても項目は変わらない。同じ日を入れ直したら、入れた項目に戻る。0 は保存できない。けた外れの値でもグラフが固まらない
+  await openRecord("テスト太郎");
+  await setDate("#record-date", "2025-06-01");
+  await page.type("#record-foot", "0");
+  const zero = await page.$eval("[data-testid=save]", (b) => b.disabled);
+  await page.$eval("#record-foot", (el) => el.select());
+  await page.keyboard.press("Backspace");
+  const saveHead = async (v) => {
+    await page.waitForSelector("#record-head", { visible: true });
+    await setDate("#record-date", "2025-06-01");
+    await page.type("#record-head", v);
+    await clickByText("保存する");
+    await page.waitForSelector("[role=alert]", { visible: true });
+    await clickByText("このまま保存");
+    await page.waitForSelector("[data-testid=latest]", { visible: true });
+    await sleep(400);
+  };
+  await saveHead("46.2");
+  await clickByText("テスト次郎");
+  await sleep(300);
+  const afterSwitch = await tab();
+  await clickByText("テスト太郎");
+  await sleep(300);
+  await clickByText("体重");
+  await clickByText("テスト太郎の記録をつける");
+  await saveHead("46.3");
+  const again = [await tab(), (await latest()).text.includes("46.3")];
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem("kids-growth-log:v1"));
+    s.records.find((r) => r.date === "2025-06-01").head = 8531250000;
+    localStorage.setItem("kids-growth-log:v1", JSON.stringify(s));
+  });
+  await go("/");
+  await clickByText("頭囲");
+  await sleep(400);
+  const huge = await page.$$eval("[data-testid=growth-chart] .recharts-yAxis .recharts-cartesian-axis-tick", (e) => e.length);
+  check("T21b", "子を切り替えても項目はそのまま・入れ直すと入れた項目が出る・0 は保存できない・けた外れでも固まらない", zero && afterSwitch === "頭囲" && again[0] === "頭囲" && again[1] && huge >= 2 && huge <= 8, JSON.stringify([zero, afterSwitch, again, huge]));
   await page.evaluate((d) => {
     const s = JSON.parse(localStorage.getItem("kids-growth-log:v1"));
     s.records = s.records.filter((r) => r.date !== d);

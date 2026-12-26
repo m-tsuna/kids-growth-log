@@ -35,11 +35,14 @@ function tickLabel(m: number, max: number): string {
   return `${m / 12}歳`;
 }
 
-/** 縦の軸の目盛り：きりのよい幅（1・2・5・10・20）で、多くても8本 */
+/** 縦の軸の目盛り：きりのよい幅で、多くても8本 */
 function yTicks(min: number, max: number): number[] {
-  const step = [1, 2, 5, 10, 20].find((s) => (max - min) / s <= 7) ?? 50;
+  // 1・2・5 → 10・20・50 → 100… と、8本以内に収まるまで幅を広げる（けた外れの値でも画面が固まらないように）
+  let step = 1;
+  for (let i = 0; (max - min) / step > 7; i++) step = [2, 5, 10][i % 3] * 10 ** Math.floor(i / 3);
   const out: number[] = [];
-  for (let v = Math.ceil(min / step) * step; v <= max; v += step) out.push(v);
+  const first = Math.ceil(min / step) * step;
+  for (let i = 0; i <= 7 && first + i * step <= max; i++) out.push(first + i * step);
   return out;
 }
 

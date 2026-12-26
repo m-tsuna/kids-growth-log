@@ -21,6 +21,9 @@ export const EXAMPLE: Record<MeasureKey, string> = { height: "85.3", weight: "12
 /** 何も入っていないとき（入れ始める前は画面に出さない） */
 export const NOTHING_ENTERED = "身長・体重などを、どれか1つ入れてください";
 
+/** これ以上は打ち間違いとして保存しない（体重を g で入れた 12500 などは、候補を出して聞くので止めない） */
+const TOO_LARGE = 100000;
+
 export type RecordInput = {
   date: string;
   /** 欄に入っている文字（空・無しなら測っていない） */
@@ -83,6 +86,12 @@ export function checkRecord(
   if (Number.isNaN(weight)) errors.push("体重は数字で入れてください（例 12.5）");
   for (const k of OPTIONAL_MEASURES) {
     if (Number.isNaN(numbers[k])) errors.push(`${MEASURE_LABEL[k].name}は数字で入れてください（例 ${EXAMPLE[k]}）`);
+  }
+  // 0 は CSV の読み込みで断られ、ファイル全体が戻せなくなるので、保存させない
+  for (const k of MEASURES) {
+    const v = numbers[k];
+    if (v === 0) errors.push(`${MEASURE_LABEL[k].name}が 0 になっています → 測っていないときは空のままにしてください`);
+    if (v !== undefined && v >= TOO_LARGE) errors.push(`${MEASURE_LABEL[k].name}のけたが多すぎます → 数字を確かめてください`);
   }
   if (MEASURES.every((k) => numbers[k] === undefined)) errors.push(NOTHING_ENTERED);
 

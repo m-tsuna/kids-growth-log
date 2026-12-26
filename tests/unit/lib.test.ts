@@ -287,3 +287,11 @@ test("確かめ：頭囲・胸囲・足だけでも保存でき、打ち忘れ�
   assert.deepEqual(typo.warnings, ["頭囲は 46.0cm ではありませんか？"]);
   assert.equal(typo.errors.length, 1);
 });
+
+test("確かめ：0 とけた外れの値は保存させない（CSV が読み込めなくなる・グラフが固まるため）", () => {
+  for (const k of ["height", "weight", "head", "chest", "foot"] as const) {
+    assert.equal(checkRecord({ date: "2025-04-01", [k]: "0" }, "2024-04-01", [], "2026-01-01").errors.length, 1, k);
+    assert.equal(checkRecord({ date: "2025-04-01", [k]: "8531250000" }, "2024-04-01", [], "2026-01-01").errors.length, 1, k);
+  }
+  assert.equal(checkRecord({ date: "2025-04-01", weight: "12500" }, "2024-04-01", [], "2026-01-01").errors.length, 0); // g で入れた体重は聞くだけ
+});

@@ -27,7 +27,7 @@ export function HomeView() {
   const params = useSearchParams();
   const { data } = useAppData();
   const today = useToday();
-  const [picked, setPicked] = useState<{ key: MeasureKey; savedKey: string } | null>(null);
+  const [picked, setPicked] = useState<{ key: MeasureKey; at: string } | null>(null);
 
   // 子どもが1人もいなければ、登録の画面へ案内する
   const noChild = data.children.length === 0;
@@ -45,8 +45,8 @@ export function HomeView() {
   // 見せる項目：押して選んだもの。ただし保存した直後は、いま入れた項目（URL の show）の点が見えるようにする
   const show = saved ? (params.get("show") ?? "") : "";
   const entered = MEASURES.filter((k) => show.split(".").includes(k));
-  const savedKey = saved ? `${saved.id}/${show}` : "";
-  const keepPicked = picked !== null && (entered.length === 0 || picked.savedKey === savedKey || entered.includes(picked.key));
+  const at = saved ? (params.get("at") ?? "") : ""; // 保存するたびに変わる印。同じ日を入れ直したときも「保存した直後」と分かる
+  const keepPicked = picked !== null && (entered.length === 0 || picked.at === at || entered.includes(picked.key));
   const measure: MeasureKey = keepPicked ? picked.key : (entered[0] ?? "height");
   const unit = MEASURE_LABEL[measure].unit;
 
@@ -65,10 +65,13 @@ export function HomeView() {
   const nowMonths = Math.max(ageInMonths(child.birth, today) ?? 0, ...points.map((p) => p.m));
   const maxMonths = Math.min(nowMonths <= 12 ? 12 : nowMonths <= 24 ? 24 : Math.ceil((nowMonths + 1) / 12) * 12, maxChartMonths(child.sex));
 
+  // 子どもを切り替えても・取り消しても、見ている項目は変えない（URL から保存の印が消えるので、ここで引き継ぐ）
   function selectChild(id: string) {
+    setPicked({ key: measure, at: "" });
     router.replace(`/?child=${id}`, { scroll: false });
   }
   function undo(record: GrowthRecord) {
+    setPicked({ key: measure, at: "" });
     setData({ ...data, records: data.records.filter((r) => r.id !== record.id) });
     router.replace(`/?child=${child.id}`, { scroll: false });
   }
@@ -113,7 +116,7 @@ export function HomeView() {
             key={k}
             role="tab"
             aria-selected={measure === k}
-            onClick={() => setPicked({ key: k, savedKey })}
+            onClick={() => setPicked({ key: k, at })}
             className={`h-11 rounded-full text-sm ${measure === k ? "bg-teal font-bold text-white" : "text-sub"}`}
           >
             {tabName(k)}
