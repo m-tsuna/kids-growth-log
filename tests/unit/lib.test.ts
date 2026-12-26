@@ -223,7 +223,11 @@ test("保存したデータの色：知らない色の名前は外し、子ど�
 test("子どもの確かめ：明日以降・同じ子はだめ。直している本人とは比べない", () => {
   const kids = [{ id: "a", name: "テスト太郎", sex: "male" as const, birth: "2024-05-10" }];
   assert.equal(checkChild({ name: "テスト太郎", birth: "2024-05-10" }, kids, "2026-01-01").length, 1);
-  assert.equal(checkChild({ name: "テスト太郎", birth: "2024-05-10" }, kids, "2026-01-01", "a").length, 0);
+  assert.equal(checkChild({ name: "テスト太郎", birth: "2024-05-10" }, kids, "2026-01-01", kids[0]).length, 0);
+  // 長い呼び名でも、変えていなければ止めない。変えたら止める
+  const long = { ...kids[0], name: "あ".repeat(21) };
+  assert.equal(checkChild(long, [long], "2026-01-01", long).length, 0);
+  assert.equal(checkChild({ ...long, name: "い".repeat(21) }, [long], "2026-01-01", long).length, 1);
   assert.equal(checkChild({ name: "テスト次郎", birth: "2026-01-02" }, kids, "2026-01-01").length, 1);
 });
 

@@ -50,7 +50,7 @@ export function ChildFields({ idPrefix, initial, defaultColor, siblings, today, 
   const [confirming, setConfirming] = useState(false);
   const warning = warnBirth?.(birth) ?? null;
 
-  const problems = checkChild({ name, birth }, siblings, today, initial?.id);
+  const problems = checkChild({ name, birth }, siblings, today, initial);
   const ready = name.trim() !== "" && sex !== null && isValidYmd(birth) && problems.length === 0;
 
   function submit(force: boolean) {

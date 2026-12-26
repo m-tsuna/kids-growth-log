@@ -6,6 +6,7 @@
 
 import { useRef, useState } from "react";
 import { useAppData } from "@/components/use-app-data";
+import { useToday } from "@/components/use-page-state";
 import { BTN_PRIMARY, BTN_SECONDARY, CARD, NOTE_OK, NOTE_WARN } from "@/components/ui";
 import { daysBetween, todayYmd } from "@/lib/age";
 import { mergeRows, parseCsv, toCsv } from "@/lib/csv";
@@ -20,7 +21,7 @@ function isTouchDevice(): boolean {
 
 export function BackupView() {
   const { data, saveError } = useAppData();
-  const [today] = useState(() => todayYmd());
+  const today = useToday();
   const [message, setMessage] = useState<Message>(null);
   const [shareFailed, setShareFailed] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);

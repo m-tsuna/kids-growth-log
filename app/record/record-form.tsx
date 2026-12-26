@@ -9,23 +9,31 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { childColor, useAppData } from "@/components/use-app-data";
+import { useLeaveCount, useToday } from "@/components/use-page-state";
 import { DateField } from "@/components/date-field";
 import { ChildFace } from "@/components/child-face";
 import { BTN_PRIMARY, BTN_SECONDARY, CARD, INPUT, LABEL, NOTE_WARN } from "@/components/ui";
-import { formatAge, isValidYmd, todayYmd } from "@/lib/age";
+import { formatAge, isValidYmd } from "@/lib/age";
 import { checkRecord } from "@/lib/validate";
 import { newId, setData } from "@/lib/storage";
 import type { GrowthRecord } from "@/lib/types";
 
 export function RecordForm() {
+  // 画面を離れたら入れかけを空にする（別の子の記録として保存しないように）
+  return <RecordFormBody key={useLeaveCount()} />;
+}
+
+function RecordFormBody() {
   const router = useRouter();
   const params = useSearchParams();
   const { data, saveError } = useAppData();
-  const [today] = useState(() => todayYmd());
+  const today = useToday();
 
   const fromUrl = data.children.find((c) => c.id === params.get("child"))?.id;
   const [childId, setChildId] = useState(fromUrl ?? data.children[0]?.id ?? "");
-  const [date, setDate] = useState(today);
+  // 選んでいなければ今日
+  const [pickedDate, setDate] = useState<string | null>(null);
+  const date = pickedDate ?? today;
   const [height, setHeight] = useState("");
   const [weight, setWeight] = useState("");
   /** 確認の文を出している最中か（出したあとに値を変えたら消す） */
@@ -101,6 +109,7 @@ export function RecordForm() {
 
       <div>
         <DateField
+          key={today}
           id="record-date"
           label="測った日"
           value={date}

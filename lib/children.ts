@@ -6,13 +6,15 @@ import type { AppData, Child, GrowthRecord } from "./types.ts";
 
 export const NAME_MAX = 20;
 
-/** 登録・直しの欄の値を確かめる。exceptId は直している本人（同じ子の確かめから除く） */
-export function checkChild(input: { name: string; birth: string }, children: Child[], today: string, exceptId?: string): string[] {
+/** 登録・直しの欄の値を確かめる。original は直す前の値。CSV から入った長い呼び名などで色も変えられなくならないよう、変えていない項目では止めない */
+export function checkChild(input: { name: string; birth: string }, children: Child[], today: string, original?: Child): string[] {
   const name = input.name.trim();
   const problems: string[] = [];
-  if (name.length > NAME_MAX) problems.push(`呼び名は${NAME_MAX}文字までにしてください`);
-  if (isValidYmd(input.birth) && daysBetween(today, input.birth) > 0) problems.push("生年月日が明日以降になっています");
-  if (children.some((c) => c.id !== exceptId && c.name === name && c.birth === input.birth)) problems.push("同じ呼び名・生年月日の子が、もう登録されています");
+  const nameChanged = name !== original?.name;
+  const birthChanged = input.birth !== original?.birth;
+  if (nameChanged && name.length > NAME_MAX) problems.push(`呼び名は${NAME_MAX}文字までにしてください`);
+  if (birthChanged && isValidYmd(input.birth) && daysBetween(today, input.birth) > 0) problems.push("生年月日が明日以降になっています");
+  if ((nameChanged || birthChanged) && children.some((c) => c.id !== original?.id && c.name === name && c.birth === input.birth)) problems.push("同じ呼び名・生年月日の子が、もう登録されています");
   return problems;
 }
 

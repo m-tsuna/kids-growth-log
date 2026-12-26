@@ -7,10 +7,11 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { childColor, useAppData } from "@/components/use-app-data";
+import { useToday } from "@/components/use-page-state";
 import { GrowthChart, type ChartPoint } from "@/components/growth-chart";
 import { ChildFace } from "@/components/child-face";
 import { CARD, NOTE_OK, NOTE_WARN } from "@/components/ui";
-import { ageInMonths, daysBetween, formatAge, formatInterval, todayYmd } from "@/lib/age";
+import { ageInMonths, daysBetween, formatAge, formatInterval } from "@/lib/age";
 import { bandPosition, maxTableMonths } from "@/lib/growth";
 import { setData } from "@/lib/storage";
 import { MEASURE_LABEL, formatValue, type GrowthRecord } from "@/lib/types";
@@ -23,7 +24,7 @@ export function HomeView() {
   const router = useRouter();
   const params = useSearchParams();
   const { data } = useAppData();
-  const [today] = useState(() => todayYmd());
+  const today = useToday();
   const [measure, setMeasure] = useState<(typeof SHOWN)[number]>("height");
 
   // 子どもが1人もいなければ、登録の画面へ案内する
