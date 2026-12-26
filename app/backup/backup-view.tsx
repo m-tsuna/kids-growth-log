@@ -1,77 +1,31 @@
 "use client";
 
 // バックアップ（F-07・F-08・F-09）
-// 書き出す：押したその場で CSV を作り、スマホは共有の画面（「"ファイル"に保存」）、パソコンはダウンロード
+// 書き出す：components/use-export.tsx（ホームからも書き出せる）
 // 読み込む：このアプリで書き出した CSV を選ぶ。1行でもおかしければ何も変えない
 
 import { useRef, useState } from "react";
 import { useAppData } from "@/components/use-app-data";
+import { ShareFailedNote, useExport } from "@/components/use-export";
 import { useToday } from "@/components/use-page-state";
-import { BTN_PRIMARY, BTN_SECONDARY, CARD, NOTE_OK, NOTE_WARN } from "@/components/ui";
-import { daysBetween, todayYmd } from "@/lib/age";
-import { mergeRows, parseCsv, toCsv } from "@/lib/csv";
+import { BTN_PRIMARY, BTN_SECONDARY, CARD, NOTE_OK } from "@/components/ui";
+import { daysBetween } from "@/lib/age";
+import { mergeRows, parseCsv } from "@/lib/csv";
 import { getData, newId, setData } from "@/lib/storage";
 
 type Message = { kind: "ok" | "error"; lines: string[] } | null;
-
-/** スマホ・タブレットか（指で触れる部分がある端末だけ共有の画面を使う） */
-function isTouchDevice(): boolean {
-  return typeof window !== "undefined" && window.matchMedia("(any-pointer: coarse)").matches;
-}
 
 export function BackupView() {
   const { data, saveError } = useAppData();
   const today = useToday();
   const [message, setMessage] = useState<Message>(null);
-  const [shareFailed, setShareFailed] = useState(false);
+  const { exportCsv, download, shareFailed } = useExport(() =>
+    setMessage({ kind: "ok", lines: ["書き出しました。「ファイル」アプリ（iCloud Drive）などに保存したか確かめてください"] }),
+  );
   const fileInput = useRef<HTMLInputElement>(null);
 
   const recordCount = data.records.length;
   const days = data.lastExportAt ? daysBetween(data.lastExportAt, today) : null;
-
-  function makeFile(): File {
-    const name = `成長記録_${todayYmd()}.csv`;
-    return new File([toCsv(getData())], name, { type: "text/csv" });
-  }
-
-  function markExported() {
-    const day = todayYmd();
-    setData({ ...getData(), lastExportAt: day });
-    setMessage({ kind: "ok", lines: ["書き出しました。「ファイル」アプリ（iCloud Drive）などに保存したか確かめてください"] });
-  }
-
-  function download(file: File) {
-    const url = URL.createObjectURL(file);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = file.name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setShareFailed(false);
-    markExported();
-  }
-
-  // 共有の画面は「押したその場」でしか開けないので、await より前に呼ぶ
-  function exportCsv() {
-    setMessage(null);
-    const file = makeFile();
-    if (isTouchDevice() && navigator.canShare?.({ files: [file] })) {
-      navigator
-        .share({ files: [file], title: file.name })
-        .then(() => {
-          setShareFailed(false);
-          markExported();
-        })
-        .catch((e: unknown) => {
-          if (e instanceof DOMException && e.name === "AbortError") return; // 自分で閉じた
-          setShareFailed(true);
-        });
-      return;
-    }
-    download(file);
-  }
 
   async function importCsv(file: File) {
     setMessage(null);
@@ -109,17 +63,13 @@ export function BackupView() {
         <p data-testid="last-export" className={`text-sm ${days === null || days > 30 ? "font-bold text-mustard-deep" : "text-sub"}`}>
           最後に書き出した日：{days === null ? "まだありません" : days === 0 ? "今日" : `${data.lastExportAt}（${days}日前）`}
         </p>
-        <button onClick={exportCsv} disabled={data.children.length === 0} className={BTN_PRIMARY}>
+        <button onClick={() => {
+            setMessage(null);
+            exportCsv();
+          }} disabled={data.children.length === 0} className={BTN_PRIMARY}>
           書き出す
         </button>
-        {shareFailed && (
-          <div className={`space-y-2 p-3 text-sm ${NOTE_WARN}`}>
-            <p>共有の画面を開けませんでした → 下のボタンでダウンロードしてください</p>
-            <button onClick={() => download(makeFile())} className="h-11 w-full rounded-full border-2 border-[#e9d08c] bg-white font-bold">
-              ダウンロードする
-            </button>
-          </div>
-        )}
+        {shareFailed && <ShareFailedNote onDownload={download} />}
       </section>
 
       <section className={`space-y-3 ${CARD}`}>

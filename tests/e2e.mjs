@@ -516,6 +516,7 @@ try {
     const s = JSON.parse(before);
     s.children = [{ id: "t22", name: "テスト三郎", sex: "male", birth: "2024-04-01" }];
     s.records = [1, 2, 3, 4, 5, 6].map((m) => ({ id: `r${m}`, childId: "t22", date: `2025-0${m}-01`, height: 70 + m, weight: 9 }));
+    s.lastExportAt = null;
     localStorage.setItem("kids-growth-log:v1", JSON.stringify(s));
     return before;
   });
@@ -626,6 +627,60 @@ try {
   await home();
   seen.push(await tab());
   check("T22f", "日付だけ直しても・消しても、見ていた項目のまま", seen.join() === "頭囲,頭囲,頭囲", seen.join());
+
+  // T23 保存した直後にホームから書き出す。共有の画面を閉じただけなら、書き出したことにしない
+  const saveHeight = async (day, v) => {
+    await page.waitForSelector("#record-height", { visible: true });
+    await setDate("#record-date", day);
+    await page.type("#record-height", v);
+    await clickByText("保存する");
+    await home();
+  };
+  const prompt = () => page.$eval("[data-testid=export-prompt]", (e) => e.innerText.replace(/\s+/g, " "));
+  await go("/record");
+  await saveHeight("2025-08-01", "78");
+  await page.evaluate(() => {
+    window.__realShare = navigator.share;
+    navigator.share = async () => {
+      throw new DOMException("closed", "AbortError");
+    };
+  });
+  await clickByText("書き出す");
+  await sleep(300);
+  const closed = [await prompt(), (await stored()).lastExportAt];
+  await page.evaluate(() => (navigator.share = window.__realShare));
+  await clickByText("書き出す");
+  await sleep(500);
+  const exportedNow = [await prompt(), (await stored()).lastExportAt, await page.evaluate(() => window.__shared.at(-1)?.text ?? "")];
+  // 書き出したあとに子どもの情報が変わったら、戻ったときにまた勧める
+  await page.click('a[href="/children"]');
+  await page.waitForSelector("[data-testid=child-item]", { visible: true });
+  await clickByText("直す");
+  await page.waitForSelector("#edit-name", { visible: true });
+  await page.type("#edit-name", "2");
+  await clickByText("直した内容を保存する");
+  await sleep(300);
+  await page.goBack();
+  await home();
+  const changed23 = await prompt();
+  // バックアップの画面で書き出してから戻ったら、もう勧めない
+  await page.click('nav a[href="/backup"]');
+  await page.waitForSelector("[data-testid=last-export]", { visible: true });
+  await page.evaluate(() => [...document.querySelectorAll("button")].find((b) => b.offsetParent && b.innerText.trim() === "書き出す").click());
+  await sleep(500);
+  await page.goBack();
+  await home();
+  const fromBackup = await prompt();
+  check("T23b", "書き出したあとに中身が変わればまた勧め、バックアップの画面で書き出せば勧めない", changed23.includes("書き出しておきますか？") && fromBackup.includes("書き出しました"), JSON.stringify([changed23, fromBackup]));
+  await page.evaluate(() => [...document.querySelectorAll('a[href^="/record?child="]')].find((a) => a.offsetParent).click());
+  await saveHeight("2025-09-01", "79");
+  const again23 = await prompt();
+  check(
+    "T23",
+    "保存した直後にホームから書き出せる・閉じただけなら変わらない・次の保存でまた勧める",
+    closed[0].includes("書き出しておきますか？") && closed[1] === null && exportedNow[0].includes("書き出しました") && exportedNow[1] !== null && exportedNow[2].includes("2025-08-01,78") && again23.includes("書き出しておきますか？"),
+    JSON.stringify([closed, exportedNow.slice(0, 2), again23]),
+  );
   await page.evaluate((d) => localStorage.setItem("kids-growth-log:v1", d), keep22);
   await go("/backup");
   await page.waitForSelector("[data-testid=import-input]");
