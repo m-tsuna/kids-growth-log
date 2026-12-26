@@ -9,6 +9,7 @@ import { mergeRows, parseCsv, toCsv } from "../../lib/csv.ts";
 import { sanitize } from "../../lib/storage.ts";
 import { bandPosition, percentilesAt } from "../../lib/growth.ts";
 import { checkChild, countBeforeBirth, removeChild, restoreChild } from "../../lib/children.ts";
+import { defaultFace, faceOf } from "../../lib/faces.ts";
 import { colorKeyOf, firstUnusedColor, withResolvedColors } from "../../lib/colors.ts";
 import type { AppData } from "../../lib/types.ts";
 
@@ -206,7 +207,7 @@ test("子どもの色：選んだ色を使い、選んでいなければ並び�
 test("保存したデータの色：知らない色の名前は外し、子どもは残す", () => {
   const data = sanitize({
     children: [
-      { id: "a", name: "テスト太郎", sex: "male", birth: "2023-05-10", color: "fuji", face: "kuma" },
+      { id: "a", name: "テスト太郎", sex: "male", birth: "2023-05-10", color: "fuji", face: "kidCap" },
       { id: "b", name: "テスト次郎", sex: "male", birth: "2025-03-01", color: "ないいろ", face: "toString" },
     ],
     records: [],
@@ -215,7 +216,7 @@ test("保存したデータの色：知らない色の名前は外し、子ど�
   assert.equal(data.children[0].color, "fuji");
   assert.equal(data.children.length, 2);
   assert.equal(data.children[1].color, undefined);
-  assert.equal(data.children[0].face, "kuma");
+  assert.equal(data.children[0].face, "kidCap");
   assert.equal(data.children[1].face, undefined); // 知らない顔の名前なら外す
 });
 
@@ -257,4 +258,12 @@ test("子どもの削除：その子の記録だけ消え、残った子の色�
   // 同じ呼び名・生年月日の子がいたら戻さない
   const twin = { ...result.data, children: [{ ...result.data.children[0], name: "テスト太郎", birth: "2024-05-10" }] };
   assert.equal(restoreChild(twin, result.removed), null);
+});
+
+test("顔：選んでいなければ性別と年齢に合わせ、選んだ顔はそのまま", () => {
+  assert.equal(defaultFace("male", "2024-05-10", "2025-05-09"), "babyCurl");
+  assert.equal(defaultFace("male", "2024-05-10", "2025-05-10"), "kidShort");
+  assert.equal(defaultFace("female", "2024-05-10", "2030-05-10"), "schoolLong");
+  assert.equal(defaultFace(null, "", "2025-01-01"), "kidShort"); // まだ何も入れていないとき
+  assert.equal(faceOf({ id: "a", name: "テスト太郎", sex: "male", birth: "2024-05-10", face: "schoolPony" }, "2025-01-01"), "schoolPony");
 });

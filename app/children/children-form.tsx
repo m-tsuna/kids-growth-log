@@ -8,6 +8,7 @@ import { useLayoutEffect, useState } from "react";
 import { childColor, useAppData } from "@/components/use-app-data";
 import { useLeaveCount, useToday } from "@/components/use-page-state";
 import { ChildFace } from "@/components/child-face";
+import { faceOf } from "@/lib/faces";
 import { BTN_SECONDARY, CARD, NOTE_OK, NOTE_WARN } from "@/components/ui";
 import { formatAge } from "@/lib/age";
 import { countBeforeBirth, removeChild, restoreChild, type RemovedChild } from "@/lib/children";
@@ -104,7 +105,7 @@ export function ChildrenForm() {
               return (
                 <li key={c.id} data-testid="child-item" className="rounded-[24px] border-2 p-3" style={{ backgroundColor: p.soft, borderColor: p.main }}>
                   <div className="flex items-center gap-2">
-                    <ChildFace color={p.main} face={c.face} size={40} />
+                    <ChildFace color={p.main} face={faceOf(c, today)} size={40} />
                     <div className="min-w-0 flex-1">
                       <span className="font-bold [overflow-wrap:anywhere]">{c.name}</span>
                       <span className="block text-xs text-sub">

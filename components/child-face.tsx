@@ -1,147 +1,213 @@
-// 子どものマーク：絵本のような素朴な線画。選んだ顔（lib/faces.ts）に、選んだ色の髪・耳・帽子が付く
+// 子どものマーク：絵本のような素朴な線画の胸から上の絵。
+// 年齢は、頭の形・目の高さ・服で描き分ける（乳児＝大きな頭とスタイ、幼児＝まるい顔と園服、児童＝面長とランドセル）
 
 import type { ReactNode } from "react";
-import { DEFAULT_FACE, type FaceKey } from "@/lib/faces";
+import type { FaceKey } from "@/lib/faces";
 
 const INK = "#3e4645";
-const SKIN = "#f8d9c2";
-const LINE = { stroke: INK, strokeWidth: 1.6, strokeLinejoin: "round", strokeLinecap: "round" } as const;
-const THIN = { fill: "none", stroke: INK, strokeWidth: 1.5, strokeLinecap: "round", strokeLinejoin: "round" } as const;
+const SKIN = "#f9dcc6";
+const HAIR = "#7a5c4b";
+const PAPER = "#fffaf0";
+const CHEEK = "#ee9a8f";
+const LINE = { stroke: INK, strokeWidth: 1.5, strokeLinejoin: "round", strokeLinecap: "round" } as const;
+const THIN = { fill: "none", stroke: INK, strokeWidth: 1.4, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
-// ----- 部品：目・口・ほっぺ -----
-const dotEyes = (
+type Look = { back?: ReactNode; front: ReactNode };
+
+// ----- 乳児：横に広い大きな頭、目と口は低い所、スタイ -----
+const baby = (cloth: string, { back, front }: Look) => (
   <>
-    <circle cx="15" cy="24" r="1.6" fill={INK} />
-    <circle cx="25" cy="24" r="1.6" fill={INK} />
-  </>
-);
-const happyEyes = <path d="M12.8 24.6 Q15 21.8 17.2 24.6 M22.8 24.6 Q25 21.8 27.2 24.6" {...THIN} />;
-const sleepEyes = <path d="M12.8 23.6 Q15 26 17.2 23.6 M22.8 23.6 Q25 26 27.2 23.6" {...THIN} />;
-const smile = <path d="M17.2 28.6 Q20 31 22.8 28.6" {...THIN} />;
-const bigSmile = <path d="M16.2 28 H23.8 Q23.2 33 20 33 Q16.8 33 16.2 28 Z" fill="#c9604f" {...LINE} strokeWidth={1.4} />;
-const cheeks = (
-  <>
-    <ellipse cx="11.8" cy="28" rx="2.4" ry="1.6" fill="#ee9a8f" opacity="0.75" />
-    <ellipse cx="28.2" cy="28" rx="2.4" ry="1.6" fill="#ee9a8f" opacity="0.75" />
-  </>
-);
-/** 動物の鼻と口 */
-const muzzle = (
-  <>
-    <ellipse cx="20" cy="26.6" rx="1.9" ry="1.3" fill={INK} />
-    <path d="M20 27.8 V29 M17.4 29 Q18.8 30.8 20 29 Q21.2 30.8 22.6 29" {...THIN} strokeWidth={1.3} />
+    {back}
+    <path d="M11 47 Q11 36 24 36 Q37 36 37 47 Z" fill={cloth} {...LINE} />
+    <ellipse cx="8.6" cy="26" rx="2.4" ry="3" fill={SKIN} {...LINE} />
+    <ellipse cx="39.4" cy="26" rx="2.4" ry="3" fill={SKIN} {...LINE} />
+    <path d="M24 8 C34 8 40 15 40 24 C40 33 33 37.5 24 37.5 C15 37.5 8 33 8 24 C8 15 14 8 24 8 Z" fill={SKIN} {...LINE} />
+    <path d="M17.5 37 Q24 39 30.5 37 Q31.5 44.5 24 44.5 Q16.5 44.5 17.5 37 Z" fill={PAPER} {...LINE} />
+    {front}
+    <circle cx="17" cy="27" r="1.7" fill={INK} />
+    <circle cx="31" cy="27" r="1.7" fill={INK} />
+    <ellipse cx="13.4" cy="31" rx="2.7" ry="1.8" fill={CHEEK} opacity="0.7" />
+    <ellipse cx="34.6" cy="31" rx="2.7" ry="1.8" fill={CHEEK} opacity="0.7" />
+    <path d="M22 31 Q24 33 26 31" {...THIN} />
   </>
 );
 
-// ----- 部品：頭と髪 -----
-const head = <circle cx="20" cy="22" r="14" fill={SKIN} {...LINE} />;
-const shortHair = (c: string) => <path d="M6.2 21 A13.8 13.8 0 0 1 33.8 21 Q27.5 14.5 20 17.5 Q12.5 14.5 6.2 21 Z" fill={c} {...LINE} />;
-const bangs = (c: string) => <path d="M6.2 20 A13.8 13.8 0 0 1 33.8 20 Q20 16.5 6.2 20 Z" fill={c} {...LINE} />;
-const child = (c: string, face: ReactNode) => (
+// ----- 幼児：まるい顔、園服（丸いえり） -----
+const kid = (cloth: string, { back, front }: Look) => (
   <>
-    {head}
-    {shortHair(c)}
-    {face}
-    {cheeks}
-  </>
-);
-const animal = (fill: string, ears: ReactNode, face: ReactNode) => (
-  <>
-    {ears}
-    <circle cx="20" cy="23" r="13" fill={fill} {...LINE} />
-    {face}
-    {cheeks}
+    {back}
+    <path d="M8.5 47 Q9 36 24 35 Q39 36 39.5 47 Z" fill={cloth} {...LINE} />
+    <circle cx="10.4" cy="23" r="2.4" fill={SKIN} {...LINE} />
+    <circle cx="37.6" cy="23" r="2.4" fill={SKIN} {...LINE} />
+    <circle cx="24" cy="21.5" r="13.8" fill={SKIN} {...LINE} />
+    <path d="M24 36 Q20 41.5 15.5 38.5 Q16 35.5 18 34 Q21 35.4 24 35.4 Q27 35.4 30 34 Q32 35.5 32.5 38.5 Q28 41.5 24 36 Z" fill={PAPER} {...LINE} />
+    <circle cx="24" cy="43.5" r="1" fill={INK} />
+    {front}
+    <circle cx="18.6" cy="23.6" r="1.5" fill={INK} />
+    <circle cx="29.4" cy="23.6" r="1.5" fill={INK} />
+    <ellipse cx="15.2" cy="27.4" rx="2.3" ry="1.5" fill={CHEEK} opacity="0.7" />
+    <ellipse cx="32.8" cy="27.4" rx="2.3" ry="1.5" fill={CHEEK} opacity="0.7" />
+    <path d="M20.8 27.6 Q24 31.2 27.2 27.6" {...THIN} />
   </>
 );
 
-const DRAW: Record<FaceKey, (c: string) => ReactNode> = {
-  nikkori: (c) => child(c, <>{dotEyes}{smile}</>),
-  warau: (c) => child(c, <>{happyEyes}{bigSmile}</>),
-  wink: (c) => child(c, <><circle cx="15" cy="24" r="1.6" fill={INK} /><path d="M22.8 24.6 Q25 21.8 27.2 24.6" {...THIN} />{smile}</>),
-  pero: (c) => child(c, <>{dotEyes}<path d="M19.6 29.6 V31.4 A1.8 1.8 0 0 0 23.2 31.4 V28.6" fill="#ee9a8f" {...LINE} strokeWidth={1.2} /><path d="M16.4 28.4 Q20 31 23.8 28.2" {...THIN} /></>),
-  nemui: (c) => child(c, <>{sleepEyes}<circle cx="20" cy="29.6" r="1.2" fill={INK} /><path d="M31 5 H35.5 L31 10 H35.5" {...THIN} strokeWidth={1.3} /></>),
-  bikkuri: (c) => child(c, <><circle cx="15" cy="23.6" r="2.3" fill="#fff" {...LINE} strokeWidth={1.2} /><circle cx="25" cy="23.6" r="2.3" fill="#fff" {...LINE} strokeWidth={1.2} /><circle cx="15" cy="23.6" r="1" fill={INK} /><circle cx="25" cy="23.6" r="1" fill={INK} /><ellipse cx="20" cy="30.2" rx="1.8" ry="2.2" fill="#c9604f" {...LINE} strokeWidth={1.2} /></>),
-  baby: (c) => (
-    <>
-      {head}
-      <path d="M20 8.4 Q14.5 12 18.5 14.6 Q22.6 16 22 12.4 Q21.4 10.6 19.4 12" {...THIN} stroke={INK} strokeWidth={3.6} />
-      <path d="M20 8.4 Q14.5 12 18.5 14.6 Q22.6 16 22 12.4 Q21.4 10.6 19.4 12" {...THIN} stroke={c} strokeWidth={1.8} />
-      {dotEyes}
-      {cheeks}
-      <circle cx="20" cy="29.6" r="3.2" fill={c} {...LINE} strokeWidth={1.3} />
-      <circle cx="20" cy="29.6" r="1.2" fill="#fff" {...LINE} strokeWidth={1} />
-    </>
-  ),
-  kuri: (c) => (
-    <>
-      {head}
-      <path d="M6.6 20.5 Q3 17 6.6 14.4 Q5.6 9.6 10.6 9.4 Q12 4.6 16.6 6.4 Q20 2.6 23.4 6.4 Q28 4.6 29.4 9.4 Q34.4 9.6 33.4 14.4 Q37 17 33.4 20.5 Q30.6 20.6 29.6 17.6 Q26.4 19.4 24.4 16.4 Q22 18.8 20 16.4 Q18 18.8 15.6 16.4 Q13.6 19.4 10.4 17.6 Q9.4 20.6 6.6 20.5 Z" fill={c} {...LINE} />
-      {dotEyes}
-      {smile}
-      {cheeks}
-    </>
-  ),
-  okappa: (c) => (
-    <>
-      <path d="M4.6 31 V20 A15.4 15.4 0 0 1 35.4 20 V31 Q31 33 29 31 H11 Q9 33 4.6 31 Z" fill={c} {...LINE} />
-      <path d="M9 18.5 H31 V24 A11 11.6 0 0 1 9 24 Z" fill={SKIN} {...LINE} />
-      {dotEyes}
-      {smile}
-      <ellipse cx="12.4" cy="27.6" rx="2" ry="1.4" fill="#ee9a8f" opacity="0.75" />
-      <ellipse cx="27.6" cy="27.6" rx="2" ry="1.4" fill="#ee9a8f" opacity="0.75" />
-    </>
-  ),
-  futatsu: (c) => (
-    <>
-      <path d="M8 16 Q0.5 14 1.5 22 Q2 28 5.5 28.5 Q8.5 25 8.5 19 Z M32 16 Q39.5 14 38.5 22 Q38 28 34.5 28.5 Q31.5 25 31.5 19 Z" fill={c} {...LINE} />
-      {head}
-      {shortHair(c)}
-      {happyEyes}
-      {smile}
-      {cheeks}
-    </>
-  ),
-  odango: (c) => (
-    <>
-      <circle cx="10" cy="8" r="4.8" fill={c} {...LINE} />
-      <circle cx="30" cy="8" r="4.8" fill={c} {...LINE} />
-      {head}
-      {bangs(c)}
-      {dotEyes}
-      {smile}
-      {cheeks}
-    </>
-  ),
-  boushi: (c) => (
-    <>
-      {head}
-      <path d="M7.6 17.4 A12.6 12.6 0 0 1 32.4 17.4 Z" fill={c} {...LINE} />
-      <path d="M4.4 17.4 Q20 13.4 35.6 17.4 Q36.4 20.6 33 20.2 Q20 17.4 7 20.2 Q3.6 20.6 4.4 17.4 Z" fill={c} {...LINE} />
-      <circle cx="20" cy="5" r="1.8" fill="#fff" {...LINE} strokeWidth={1.3} />
-      {dotEyes}
-      {smile}
-      {cheeks}
-    </>
-  ),
-  kuma: (c) => animal(c, <><circle cx="9.4" cy="12" r="4.8" fill={c} {...LINE} /><circle cx="30.6" cy="12" r="4.8" fill={c} {...LINE} /></>, <><ellipse cx="20" cy="28.4" rx="5.6" ry="4.4" fill="#fffaf0" />{dotEyes}{muzzle}</>),
-  usagi: (c) => animal("#fffaf0", <><ellipse cx="14" cy="9" rx="3.6" ry="8" fill="#fffaf0" {...LINE} /><ellipse cx="26" cy="9" rx="3.6" ry="8" fill="#fffaf0" {...LINE} /><ellipse cx="14" cy="9" rx="1.5" ry="5" fill={c} /><ellipse cx="26" cy="9" rx="1.5" ry="5" fill={c} /></>, <>{dotEyes}{muzzle}</>),
-  neko: (c) => animal(c, <path d="M8 18 L8.4 6 L17 11 Z M32 18 L31.6 6 L23 11 Z" fill={c} {...LINE} />, <>{dotEyes}{muzzle}<path d="M3.5 25 L9 26 M3.5 30 L9 29 M36.5 25 L31 26 M36.5 30 L31 29" {...THIN} strokeWidth={1.1} /></>),
-  inu: (c) => (
-    <>
-      <circle cx="20" cy="22" r="13" fill="#fffaf0" {...LINE} />
-      <path d="M12 11 Q3 9 3.4 20 Q4 28 8.4 27 Q11 22 12 11 Z M28 11 Q37 9 36.6 20 Q36 28 31.6 27 Q29 22 28 11 Z" fill={c} {...LINE} />
-      {dotEyes}
-      {muzzle}
-    </>
-  ),
-  panda: (c) => animal("#fffaf0", <><circle cx="9.4" cy="12" r="4.6" fill={c} {...LINE} /><circle cx="30.6" cy="12" r="4.6" fill={c} {...LINE} /></>, <><ellipse cx="14.4" cy="24" rx="3.2" ry="3.8" transform="rotate(25 14.4 24)" fill={c} /><ellipse cx="25.6" cy="24" rx="3.2" ry="3.8" transform="rotate(-25 25.6 24)" fill={c} />{dotEyes}{muzzle}</>),
-  hiyoko: (c) => animal(c, <path d="M20 11 Q16 7 17.4 4.6 Q20 5 20 8 Q20.6 4 23.4 4.8 Q24 8 20 11 Z" fill={c} {...LINE} />, <>{dotEyes}<path d="M16.6 27.4 Q20 24.6 23.4 27.4 Q20 31.4 16.6 27.4 Z" fill="#f0b95a" {...LINE} strokeWidth={1.3} /></>),
+// ----- 児童：面長で目が高め、首と肩、ランドセルの肩ひも -----
+const school = (cloth: string, { back, front }: Look, extra?: ReactNode) => (
+  <>
+    <g transform="translate(0 2)">{back}</g>
+    <path d="M5.5 47 Q6 37.5 15 36 L24 34.5 L33 36 Q42 37.5 42.5 47 Z" fill={cloth} {...LINE} />
+    <path d="M12 47 V37 L15.6 35.9 V47 Z M36 47 V37 L32.4 35.9 V47 Z" fill="#b5694d" {...LINE} strokeWidth={1.2} />
+    <path d="M20.6 30 V36 Q24 39.4 27.4 36 V30 Z" fill={SKIN} {...LINE} />
+    <g transform="translate(0 2)">
+    <ellipse cx="13.4" cy="20.6" rx="1.9" ry="2.6" fill={SKIN} {...LINE} />
+    <ellipse cx="34.6" cy="20.6" rx="1.9" ry="2.6" fill={SKIN} {...LINE} />
+    <path d="M24 5.5 C31 5.5 34.6 10.5 34.6 18 C34.8 27.4 30.6 32.6 24 32.6 C17.4 32.6 13.2 27.4 13.4 18 C13.4 10.5 17 5.5 24 5.5 Z" fill={SKIN} {...LINE} />
+    {front}
+    <ellipse cx="19.4" cy="21" rx="1.5" ry="1.8" fill={INK} />
+    <ellipse cx="28.6" cy="21" rx="1.5" ry="1.8" fill={INK} />
+    <ellipse cx="17.2" cy="24.4" rx="1.9" ry="1.2" fill={CHEEK} opacity="0.55" />
+    <ellipse cx="30.8" cy="24.4" rx="1.9" ry="1.2" fill={CHEEK} opacity="0.55" />
+    <path d="M21.2 26.6 Q24 29.4 26.8 26.6" {...THIN} />
+    {extra}
+    </g>
+  </>
+);
+
+/** 髪・リボンなどの1つの形 */
+const shape = (d: string, fill: string) => <path d={d} fill={fill} {...LINE} />;
+/** 色の付いた線（縁取りつき） */
+const strand = (d: string, color: string) => (
+  <>
+    <path d={d} {...THIN} strokeWidth={3.8} />
+    <path d={d} {...THIN} stroke={color} strokeWidth={1.8} />
+  </>
+);
+
+const DRAW: Record<FaceKey, (hair: string, cloth: string) => ReactNode> = {
+  babyCurl: (h, c) => baby(c, { front: strand("M24 8.6 C18.5 11 20 17 24 16.6 C27.4 16.2 27 12.2 24 12.8", h) }),
+  babySoft: (h, c) => baby(c, { front: shape("M8.6 20.5 C10 11.5 16 7.4 24 7.4 C32 7.4 38 11.5 39.4 20.5 C34 18.6 31 15 24 15 C17 15 14 18.6 8.6 20.5 Z", h) }),
+  babySpike: (h, c) => baby(c, { front: shape("M12.4 13.4 Q13.4 9.6 11.6 7.4 Q16 7.4 18 8.6 Q19 5.4 17.8 3.4 Q22 4.4 23.6 7.4 Q25.6 4.6 25.4 2.6 Q29.4 5 29.8 8.4 Q32.6 7 36 7.4 Q34.4 10 35.6 13.4 Q31.6 12.6 29.6 15 Q26.6 13 24 15.4 Q21.4 13 18.4 15 Q16.4 12.6 12.4 13.4 Z", h) }),
+  babyFountain: (h, c) =>
+    baby(c, {
+      back: shape("M24 9 C18 6.5 15.6 3.6 17 1.6 C19.4 1 21.4 2.4 22 3.4 C22.6 1.6 25.4 1.6 26 3.4 C26.6 2.4 28.6 1 31 1.6 C32.4 3.6 30 6.5 24 9 Z", h),
+      front: (
+        <>
+          {shape("M9.4 18 C11.6 11.4 17 7.6 24 7.6 C31 7.6 36.4 11.4 38.6 18 C33 17.6 28 15.4 24 10.6 C20 15.4 15 17.6 9.4 18 Z", h)}
+          <ellipse cx="24" cy="8" rx="2.8" ry="1.7" fill={c} {...LINE} strokeWidth={1.2} />
+        </>
+      ),
+    }),
+  babyRibbon: (h, c) =>
+    baby(c, {
+      front: (
+        <>
+          {shape("M12 13.4 C15 9.4 19 7.6 24 7.6 C29 7.6 33 9.4 36 13.4 Q24 10.8 12 13.4 Z", h)}
+          {shape("M9.4 17.6 Q24 12 38.6 17.6 L39.4 20.4 Q24 14.8 8.6 20.4 Z", c)}
+          {shape("M31 14.6 L24.8 10 Q23.6 14.4 25.2 18.6 Z M31 14.6 L37 10.6 Q38.6 15 36.6 19 Z", c)}
+          <circle cx="31" cy="14.6" r="1.7" fill={PAPER} {...LINE} strokeWidth={1.2} />
+        </>
+      ),
+    }),
+  babyWavy: (h, c) =>
+    baby(c, {
+      back: shape("M9 28 Q4.6 28.4 5.4 24.4 Q2.8 21 6.4 18.4 H41.6 Q45.2 21 42.6 24.4 Q43.4 28.4 39 28 Z", h),
+      front: shape("M8.2 21.6 Q5.6 17.4 9.8 15 Q10 9.8 15 9.6 Q18 5.4 22 7.4 Q26 5.4 30 7.6 Q35.4 7.4 36.6 12.6 Q42 15.6 39.8 21.6 Q36.6 21 35 17.8 Q31.6 18.6 29.8 15.4 Q26.6 17.6 24 15 Q21.4 17.6 18.2 15.4 Q16.4 18.6 13 17.8 Q11.4 21 8.2 21.6 Z", h),
+    }),
+
+  kidShort: (h, c) => kid(c, { front: shape("M10.2 21.6 C8.6 11 15 5.8 24 5.8 C33 5.8 39.4 11 37.8 21.6 Q35.4 19.6 34.6 16.4 Q31 17.6 28.6 15.6 Q25.6 17.8 22.4 15.4 Q19.4 18 16 15.8 Q13.4 17 13 19.4 Q11.8 20.6 10.2 21.6 Z", h) }),
+  kidMash: (h, c) => kid(c, { front: shape("M9 24.4 C6.6 11 14 5 24 5 C34 5 41.4 11 39 24.4 Q36.6 24.6 35.4 20.4 Q24 17.4 12.6 20.4 Q11.4 24.6 9 24.4 Z", h) }),
+  kidCap: (h, c) =>
+    kid(c, {
+      front: (
+        <>
+          {shape("M10.2 22.6 Q9.6 18 11.4 15.6 H36.6 Q38.4 18 37.8 22.6 Q35.6 20.6 34.8 18 H13.2 Q12.4 20.6 10.2 22.6 Z", h)}
+          {shape("M11.4 15 C11.8 7.6 17 4.2 24 4.2 C31 4.2 36.2 7.6 36.6 15 Z", "#f1ce6a")}
+          {shape("M5.6 17 Q24 10.4 42.4 17 Q42 19.4 39 18.8 Q24 14.6 9 18.8 Q6 19.4 5.6 17 Z", "#f1ce6a")}
+        </>
+      ),
+    }),
+  kidBob: (h, c) =>
+    kid(c, {
+      back: shape("M7.8 31.4 C6.6 23 8.4 16 13 11 H35 C39.6 16 41.4 23 40.2 31.4 Q36 33.4 32 32 H16 Q12 33.4 7.8 31.4 Z", h),
+      front: shape("M10 24.6 C8 11.6 14.4 5.6 24 5.6 C33.6 5.6 40 11.6 38 24.6 Q36 22 35.6 18.4 H12.4 Q12 22 10 24.6 Z", h),
+    }),
+  kidTwin: (h, c) =>
+    kid(c, {
+      back: shape("M11 18 Q2.6 15.6 3 23.6 Q3.2 30.6 7.4 32 Q11.6 28 11.6 21 Z M37 18 Q45.4 15.6 45 23.6 Q44.8 30.6 40.6 32 Q36.4 28 36.4 21 Z", h),
+      front: (
+        <>
+          {shape("M10.2 21 C8.8 11 15 5.8 24 5.8 C33 5.8 39.2 11 37.8 21 Q30 19.4 24 11.4 Q18 19.4 10.2 21 Z", h)}
+          <circle cx="9.8" cy="19.4" r="2" fill={c} {...LINE} strokeWidth={1.2} />
+          <circle cx="38.2" cy="19.4" r="2" fill={c} {...LINE} strokeWidth={1.2} />
+        </>
+      ),
+    }),
+  kidBun: (h, c) =>
+    kid(c, {
+      back: (
+        <>
+          <circle cx="13" cy="7.4" r="5" fill={h} {...LINE} />
+          <circle cx="35" cy="7.4" r="5" fill={h} {...LINE} />
+        </>
+      ),
+      front: shape("M10.2 21.4 C8.8 11 15 6 24 6 C33 6 39.2 11 37.8 21.4 Q36 19.4 35.4 17 Q24 14.4 12.6 17 Q12 19.4 10.2 21.4 Z", h),
+    }),
+
+  schoolPart: (h, c) => school(c, { front: shape("M13 19.4 C10.8 8.4 16 3.4 24.6 3.4 C33 3.4 37.2 8.6 35 19.4 Q33.4 17.6 33 14 Q24.6 14.6 19.4 9.6 Q18.6 13.4 15 14.8 Q14.6 17.6 13 19.4 Z", h) }),
+  schoolSpike: (h, c) => school(c, { front: shape("M13 19 Q11.4 14.6 12 11.6 L9.6 9 L13.8 7.6 L13.6 3.4 L18.4 4.6 L20.8 0.9 L24.6 3.6 L29 1 L30.4 4.8 L35 4.2 L34.4 8.2 L38.2 10 L35.8 12.4 Q36.4 15 35 19 L33 14.4 L29.6 15.4 L27.4 12.2 L23.6 15.2 L20.8 12.2 L18 15.2 L15 14 Z", h) }),
+  schoolGlasses: (h, c) =>
+    school(
+      c,
+      { front: shape("M13 20 C10.6 8.4 16 3.6 24 3.6 C32 3.6 37.4 8.4 35 20 Q33.4 18 33.2 14.4 Q28 12.6 24 14.4 Q20 12.6 14.8 14.4 Q14.6 18 13 20 Z", h) },
+      <>
+        <circle cx="19.2" cy="21" r="3.8" fill="none" stroke={INK} strokeWidth="1.2" />
+        <circle cx="28.8" cy="21" r="3.8" fill="none" stroke={INK} strokeWidth="1.2" />
+        <path d="M22.9 20.4 Q24 19.6 25.1 20.4" {...THIN} strokeWidth={1.2} />
+      </>,
+    ),
+  schoolLong: (h, c) =>
+    school(c, {
+      back: shape("M10.4 40.6 C8.6 30 10.4 19 15 10 H33 C37.6 19 39.4 30 37.6 40.6 Q33 42 30 40 H18 Q15 42 10.4 40.6 Z", h),
+      front: shape("M13 22 C10.6 9 16 3.8 24 3.8 C32 3.8 37.4 9 35 22 Q32.4 18.6 31.6 13.6 Q26 13.4 22.4 9.4 Q20.6 14 15.8 15.4 Q15.2 19 13 22 Z", h),
+    }),
+  schoolPony: (h, c) =>
+    school(c, {
+      back: (
+        <>
+          {shape("M31 7 Q40 2.6 43 11 Q45.4 20 40.6 28.6 Q38.4 27.4 38.4 24 Q36 18 34 12 Z", h)}
+        </>
+      ),
+      front: (
+        <>
+          {shape("M13.2 19.6 C11 9 16 3.8 24 3.8 C32 3.8 37 9 34.8 19.6 Q33.2 17 32.6 13.4 Q24 9.4 15.4 13.4 Q14.8 17 13.2 19.6 Z", h)}
+          <circle cx="34.4" cy="8.2" r="2.1" fill={c} {...LINE} strokeWidth={1.2} />
+        </>
+      ),
+    }),
+  schoolBraid: (h, c) =>
+    school(c, {
+      front: (
+        <>
+          {shape("M13 21 C10.6 9 16 3.8 24 3.8 C32 3.8 37.4 9 35 21 Q28.6 17.6 24 9.4 Q19.4 17.6 13 21 Z", h)}
+          {[12.2, 35.8].map((x) => (
+            <g key={x}>
+              <ellipse cx={x} cy="25" rx="2.9" ry="2.5" fill={h} {...LINE} strokeWidth={1.3} />
+              <ellipse cx={x} cy="29.4" rx="2.7" ry="2.5" fill={h} {...LINE} strokeWidth={1.3} />
+              <ellipse cx={x} cy="33.6" rx="2.5" ry="2.4" fill={h} {...LINE} strokeWidth={1.3} />
+              <path d={`M${x} 37 L${x - 2.2} 41 H${x + 2.2} Z`} fill={h} {...LINE} strokeWidth={1.3} />
+              <circle cx={x} cy="36.6" r="1.6" fill={PAPER} {...LINE} strokeWidth={1.1} />
+            </g>
+          ))}
+        </>
+      ),
+    }),
 };
 
-export function ChildFace({ color, face = DEFAULT_FACE, size = 28 }: { color: string; face?: FaceKey; size?: number }) {
+/** color は子どもの色（服とリボンに付く） */
+export function ChildFace({ color, face, size = 28 }: { color: string; face: FaceKey; size?: number }) {
   return (
-    <svg aria-hidden viewBox="0 0 40 40" width={size} height={size} className="shrink-0" data-face={face}>
-      {DRAW[face](color)}
+    <svg aria-hidden viewBox="0 0 48 48" width={size} height={size} className="shrink-0" data-face={face}>
+      {DRAW[face](HAIR, color)}
     </svg>
   );
 }

@@ -142,7 +142,7 @@ try {
   await (await items[1].$("button[aria-expanded]")).click();
   await page.waitForSelector("#edit-name");
   await (await items[1].$('button[data-color="fuji"]')).click();
-  await (await items[1].$('button[data-face-key="usagi"]')).click();
+  await (await items[1].$('button[data-face-key="babySoft"]')).click();
   await clickByText("直した内容を保存する");
   await sleep(300);
   const afterColor = (await stored()).children.map((c) => c.color);
@@ -157,7 +157,7 @@ try {
   );
 
   const tabFace = await page.$eval("[role=tablist][aria-label=子ども] [role=tab][aria-selected=true] svg", (s) => s.dataset.face);
-  check("T19", "顔を選ぶと保存され、ホームのタブの顔も変わる", (await stored()).children[1].face === "usagi" && tabFace === "usagi", tabFace);
+  check("T19", "顔を選ぶと保存され、ホームのタブの顔も変わる", (await stored()).children[1].face === "babySoft" && tabFace === "babySoft", tabFace);
 
   // T17 入れている途中の Enter では登録されない・途中の日付では登録を押せない・その月に無い日は選び直し
   await go("/children");

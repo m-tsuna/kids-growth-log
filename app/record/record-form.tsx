@@ -12,6 +12,7 @@ import { childColor, useAppData } from "@/components/use-app-data";
 import { useLeaveCount, useToday } from "@/components/use-page-state";
 import { DateField } from "@/components/date-field";
 import { ChildFace } from "@/components/child-face";
+import { faceOf } from "@/lib/faces";
 import { BTN_PRIMARY, BTN_SECONDARY, CARD, INPUT, LABEL, NOTE_WARN } from "@/components/ui";
 import { formatAge, isValidYmd } from "@/lib/age";
 import { checkRecord } from "@/lib/validate";
@@ -100,7 +101,7 @@ function RecordFormBody() {
               }`}
               style={c.id === child.id ? { backgroundColor: childColor(data.children, i).soft, borderColor: childColor(data.children, i).main } : undefined}
             >
-              <ChildFace color={childColor(data.children, i).main} face={c.face} size={34} />
+              <ChildFace color={childColor(data.children, i).main} face={faceOf(c, today)} size={34} />
               {c.name}
             </button>
           ))}

@@ -15,7 +15,7 @@ export type Child = {
   birth: string;
   /** 画面で使う色（選んでいなければ並び順の色）。CSV には入れない */
   color?: ChildColorKey;
-  /** 顔のマーク（選んでいなければ「にっこり」）。CSV には入れない */
+  /** 顔のマーク（選んでいなければ性別と年齢に合わせた顔）。CSV には入れない */
   face?: FaceKey;
 };
 

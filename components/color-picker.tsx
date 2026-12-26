@@ -1,6 +1,6 @@
 "use client";
 
-// 子どもの色を選ぶ部品（6色。押した瞬間に顔の髪の色が変わる）
+// 子どもの色を選ぶ部品（6色。押した瞬間に顔の服の色が変わる）
 
 import { ChildFace } from "@/components/child-face";
 import type { FaceKey } from "@/lib/faces";
@@ -14,7 +14,7 @@ type Props = {
   /** ほかの子が使っている色（「〇〇と同じ色」と知らせる） */
   usedBy?: Partial<Record<ChildColorKey, string>>;
   /** 見本に使う顔（今選んでいる顔） */
-  face?: FaceKey;
+  face: FaceKey;
 };
 
 export function ColorPicker({ legend, value, onChange, usedBy = {}, face }: Props) {

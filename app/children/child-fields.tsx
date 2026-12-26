@@ -10,10 +10,10 @@ import { BTN_PRIMARY, BTN_SECONDARY, INPUT, LABEL, NOTE_WARN } from "@/component
 import { formatAge, isValidYmd } from "@/lib/age";
 import { checkChild } from "@/lib/children";
 import { resolveColorKeys, type ChildColorKey } from "@/lib/colors";
-import { DEFAULT_FACE, type FaceKey } from "@/lib/faces";
+import { defaultFace, type FaceKey } from "@/lib/faces";
 import type { Child, Sex } from "@/lib/types";
 
-export type ChildInput = Omit<Child, "id" | "color" | "face"> & { color: ChildColorKey; face: FaceKey };
+export type ChildInput = Omit<Child, "id" | "color" | "face"> & { color: ChildColorKey; face?: FaceKey };
 
 type Props = {
   idPrefix: string;
@@ -44,7 +44,9 @@ export function ChildFields({ idPrefix, initial, defaultColor, siblings, today, 
   const [sex, setSex] = useState<Sex | null>(initial?.sex ?? null);
   const [birth, setBirth] = useState(initial?.birth ?? "");
   const [pickedColor, setPickedColor] = useState<ChildColorKey | null>(null);
-  const [face, setFace] = useState<FaceKey>(initial?.face ?? DEFAULT_FACE);
+  // 選んでいなければ、性別と年齢に合わせた顔（保存しないので、大きくなると自動で変わる）
+  const [pickedFace, setFace] = useState<FaceKey | undefined>(initial?.face);
+  const face = pickedFace ?? defaultFace(sex, birth, today);
   const color = pickedColor ?? defaultColor;
 
   const [confirming, setConfirming] = useState(false);
@@ -59,7 +61,7 @@ export function ChildFields({ idPrefix, initial, defaultColor, siblings, today, 
       setConfirming(true);
       return;
     }
-    onSubmit({ name: name.trim(), sex, birth, color, face });
+    onSubmit({ name: name.trim(), sex, birth, color, ...(pickedFace ? { face: pickedFace } : {}) });
   }
 
   return (
