@@ -8,21 +8,21 @@ export const FACE_GROUPS = [
   {
     label: "乳児（0歳）",
     faces: {
-      babyCurl: "くるん", babySoft: "ほわほわ", babySpike: "つんつん", babyFew: "うぶ毛", babySleep: "ねんね", babyKnit: "ニットぼう",
-      babyFountain: "ちょんまげ", babyRibbon: "リボン", babyWavy: "くせ毛", babyTwin: "ちょんちょん", babyFlower: "おはな", babyBonnet: "ボンネット",
+      babyCurl: "くるん", babySoft: "ほわほわ", babySpike: "つんつん", babyFew: "うぶ毛", babySleep: "ねんね", babyPart: "よこわけ",
+      babyFountain: "ちょんまげ", babyRibbon: "リボン", babyWavy: "くせ毛", babyTwin: "ちょんちょん", babyFlower: "おはな", babyBob: "おかっぱ",
     },
   },
   {
     label: "幼児（1歳〜）",
     faces: {
-      kidShort: "みじかい", kidMash: "マッシュ", kidCap: "ぼうし", kidCurly: "くりくり", kidBuzz: "ぼうず", kidBaseball: "キャップ",
+      kidShort: "みじかい", kidMash: "マッシュ", kidPart: "よこわけ", kidCurly: "くりくり", kidBuzz: "ぼうず", kidSpike: "つんつん",
       kidBob: "おかっぱ", kidTwin: "ふたつむすび", kidBun: "おだんご", kidBand: "カチューシャ", kidTop: "ちょこんむすび", kidWavy: "ふわふわ",
     },
   },
   {
     label: "児童（小学生）",
     faces: {
-      schoolPart: "ショート", schoolSpike: "つんつん", schoolGlasses: "めがね", schoolCurly: "くせ毛", schoolBuzz: "スポーツがり", schoolBaseball: "キャップ",
+      schoolPart: "ショート", schoolSpike: "つんつん", schoolGlasses: "めがね", schoolCurly: "くせ毛", schoolBuzz: "スポーツがり", schoolCenter: "まんなかわけ",
       schoolLong: "ロング", schoolPony: "ポニーテール", schoolBraid: "みつあみ", schoolBob: "ボブ", schoolBun: "おだんご", schoolGirlGlasses: "めがねとボブ",
     },
   },
