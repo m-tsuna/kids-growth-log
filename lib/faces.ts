@@ -1,5 +1,5 @@
 // 子どもの顔のマークの種類（登録の画面で選ぶ）。絵そのものは components/child-face.tsx に描く。
-// 年齢（乳児・幼児・児童）ごとに、男の子3つ・女の子3つの髪型がある。
+// 年齢（乳児・幼児・児童）ごとに、男の子6つ・女の子6つの髪型がある（この順に、画面で1段ずつ並ぶ）。
 
 import { ageParts } from "./age.ts";
 import type { Child, Sex } from "./types.ts";
@@ -7,15 +7,24 @@ import type { Child, Sex } from "./types.ts";
 export const FACE_GROUPS = [
   {
     label: "乳児（0歳）",
-    faces: { babyCurl: "くるん", babySoft: "ほわほわ", babySpike: "つんつん", babyFountain: "ちょんまげ", babyRibbon: "リボン", babyWavy: "くせ毛" },
+    faces: {
+      babyCurl: "くるん", babySoft: "ほわほわ", babySpike: "つんつん", babyFew: "うぶ毛", babySleep: "ねんね", babyKnit: "ニットぼう",
+      babyFountain: "ちょんまげ", babyRibbon: "リボン", babyWavy: "くせ毛", babyTwin: "ちょんちょん", babyFlower: "おはな", babyBonnet: "ボンネット",
+    },
   },
   {
     label: "幼児（1歳〜）",
-    faces: { kidShort: "みじかい", kidMash: "マッシュ", kidCap: "ぼうし", kidBob: "おかっぱ", kidTwin: "ふたつむすび", kidBun: "おだんご" },
+    faces: {
+      kidShort: "みじかい", kidMash: "マッシュ", kidCap: "ぼうし", kidCurly: "くりくり", kidBuzz: "ぼうず", kidBaseball: "キャップ",
+      kidBob: "おかっぱ", kidTwin: "ふたつむすび", kidBun: "おだんご", kidBand: "カチューシャ", kidTop: "ちょこんむすび", kidWavy: "ふわふわ",
+    },
   },
   {
     label: "児童（小学生）",
-    faces: { schoolPart: "ショート", schoolSpike: "つんつん", schoolGlasses: "めがね", schoolLong: "ロング", schoolPony: "ポニーテール", schoolBraid: "みつあみ" },
+    faces: {
+      schoolPart: "ショート", schoolSpike: "つんつん", schoolGlasses: "めがね", schoolCurly: "くせ毛", schoolBuzz: "スポーツがり", schoolBaseball: "キャップ",
+      schoolLong: "ロング", schoolPony: "ポニーテール", schoolBraid: "みつあみ", schoolBob: "ボブ", schoolBun: "おだんご", schoolGirlGlasses: "めがねとボブ",
+    },
   },
 ] as const;
 
