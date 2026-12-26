@@ -682,6 +682,66 @@ try {
     JSON.stringify([closed, exportedNow.slice(0, 2), again23]),
   );
 
+  // T25 きょうだいを重ねる（2人とも生後6か月に記録。横の位置がそろうか）
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem("kids-growth-log:v1"));
+    s.children = [
+      { id: "ani", name: "テスト兄", sex: "male", birth: "2020-01-01" },
+      { id: "oto", name: "テスト弟", sex: "male", birth: "2024-01-01" },
+    ];
+    s.records = [["ani", "2020-07-01", { height: 66, weight: 7 }], ["ani", "2020-12-01", { height: 72 }], ["ani", "2023-01-01", { height: 95 }], ["oto", "2024-07-01", { height: 68, head: 43 }]].map(([childId, date, v], i) => ({ id: `o${i}`, childId, date, ...v }));
+    localStorage.setItem("kids-growth-log:v1", JSON.stringify(s));
+  });
+  await go("/?child=oto");
+  await home();
+  await clickByText("0〜1歳");
+  await sleep(300);
+  const over = () =>
+    page.evaluate(() => {
+      const c = [...document.querySelectorAll("[data-testid=growth-chart] circle[data-overlay]")].map((e) => Math.round(Number(e.getAttribute("cx"))));
+      const own = Math.round(Number(document.querySelector('circle[data-record="o3"]')?.getAttribute("cx")));
+      return { n: c.length, aligned: c[0] === own };
+    });
+  const off = await over();
+  const label = await page.$eval("[data-testid=overlay]", (e) => e.innerText.replace(/\s+/g, ""));
+  await page.click("[data-testid=overlay]");
+  await sleep(400);
+  const on = await over();
+  const note = (await bodyText()).includes("テスト兄の同じ月齢のころの記録");
+  await clickByText("頭囲"); // 兄に頭囲の記録は無い
+  await sleep(300);
+  const noButton = (await page.$("[data-testid=overlay]")) === null;
+  await clickByText("身長");
+  await sleep(300);
+  await page.click("[data-testid=overlay]");
+  await sleep(300);
+  const offAgain = await over();
+  check("T25", "きょうだいの線が同じ月齢の位置に重なり、もう一度押すと消える。記録が無い項目ではボタンが出ない", off.n === 0 && label === "テスト兄を重ねる" && on.n === 2 && on.aligned && note && noButton && offAgain.n === 0, JSON.stringify([off, label, on, note, noButton, offAgain]));
+
+  // 性別が違えば「帯と比べられない」と出る。いまの期間に記録が無いきょうだいではボタンが出ない
+  const setAni = async (sex, date) => {
+    await page.evaluate(([sex, date]) => {
+      const s = JSON.parse(localStorage.getItem("kids-growth-log:v1"));
+      s.children[0].sex = sex;
+      s.records = [...s.records.filter((r) => r.childId === "oto"), { id: "x", childId: "ani", date, height: 66 }];
+      localStorage.setItem("kids-growth-log:v1", JSON.stringify(s));
+    }, [sex, date]);
+    await go("/?child=oto");
+    await home();
+    await clickByText("0〜1歳");
+    await sleep(300);
+  };
+  await setAni("female", "2020-07-01");
+  await page.click("[data-testid=overlay]");
+  await sleep(300);
+  const sexNote = (await bodyText()).includes("テスト兄の線は帯と比べられません");
+  await setAni("male", "2022-06-01"); // 2歳5か月
+  const hidden = (await page.$("[data-testid=overlay]")) === null;
+  await clickByText("全部");
+  await sleep(300);
+  const shownAll = (await page.$("[data-testid=overlay]")) !== null;
+  check("T25b", "性別が違えば帯と比べられないと出る。いまの期間に記録が無いきょうだいではボタンが出ない", sexNote && hidden && shownAll, JSON.stringify([sexNote, hidden, shownAll]));
+
   // T24 期間の切り替えと、最後に見ていた子
   await page.evaluate(() => {
     const s = JSON.parse(localStorage.getItem("kids-growth-log:v1"));

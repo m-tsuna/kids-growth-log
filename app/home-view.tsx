@@ -17,7 +17,7 @@ import { ageInMonths, daysBetween, formatAge, formatInterval } from "@/lib/age";
 import { bandPosition, fullRange, percentilesAt, rangeOptions } from "@/lib/growth";
 import { canUndo, forgetChange, newestFirst, recallChange, undoChange, type RecordChange } from "@/lib/records";
 import { getData, setData, setLastChildId } from "@/lib/storage";
-import { MEASURES, MEASURE_LABEL, formatValue, type MeasureKey } from "@/lib/types";
+import { MEASURES, MEASURE_LABEL, formatValue, type GrowthRecord, type MeasureKey } from "@/lib/types";
 import { RecordList } from "./record-list";
 
 /** 書き出しから何日たったら目立たせるか */
@@ -38,6 +38,9 @@ export function HomeView() {
 
   /** 押して選んだグラフの期間（右端の月齢）。null は全部 */
   const [range, setRange] = useState<{ months: number | null; at: string }>({ months: null, at: "" });
+
+  /** きょうだいの線を重ねているか（F-17） */
+  const [overlayOn, setOverlayOn] = useState(false);
 
   // URL で選んだ子を覚えておき、次に開いたとき・下のメニューで戻ったときも同じ子を見せる
   const lastId = useLastChildId();
@@ -74,10 +77,7 @@ export function HomeView() {
     .sort((a, b) => daysBetween(b.date, a.date));
   const latest = records.at(-1);
   const prev = records.at(-2);
-  const points: ChartPoint[] = records.flatMap((r) => {
-    const m = ageInMonths(child.birth, r.date);
-    return m === null ? [] : [{ m, v: r[measure]!, id: r.id }];
-  });
+  const points = toPoints(records, child.birth, measure);
 
   // 横の軸：全部なら、今の月齢（と記録）が入る長さ。保存した直後は、選んだ期間の外でもその点が見えるように全部にする
   const nowMonths = Math.max(ageInMonths(child.birth, today) ?? 0, ...points.map((p) => p.m));
@@ -87,6 +87,16 @@ export function HomeView() {
   const hidesSaved = range.months !== null && range.at !== at && savedMonths > range.months;
   const picksRange = range.months !== null && ranges.includes(range.months) && !hidesSaved;
   const maxMonths = picksRange ? range.months! : full;
+
+  // 重ねるきょうだい（この項目の記録が、いま見せている期間にある子だけ）。横の軸は月齢なので、同じ月齢のころどうしが並ぶ
+  const siblings = data.children.flatMap((c, i) => {
+    if (c.id === child.id) return [];
+    const list = data.records.filter((r) => r.childId === c.id && r[measure] !== undefined).sort((a, b) => daysBetween(b.date, a.date));
+    const siblingPoints = toPoints(list, c.birth, measure);
+    return siblingPoints.some((p) => p.m <= maxMonths) ? [{ id: c.id, name: c.name, sex: c.sex, color: childColor(data.children, i).main, points: siblingPoints }] : [];
+  });
+  const overlays = overlayOn ? siblings : [];
+  const otherSex = overlays.filter((o) => o.sex !== child.sex); // 帯は、いま見ている子の性別のもの
 
   // 子どもを切り替えても・取り消しても、見ている項目は変えない（URL から保存の印が消えるので、ここで引き継ぐ）
   function selectChild(id: string) {
@@ -213,8 +223,34 @@ export function HomeView() {
             })}
           </div>
         )}
-        <GrowthChart measure={measure} sex={child.sex} points={points} maxMonths={maxMonths} color={color.deep} highlightId={saved?.id} />
+        {siblings.length > 0 && (
+          <button
+            type="button"
+            data-testid="overlay"
+            aria-pressed={overlayOn}
+            onClick={() => setOverlayOn(!overlayOn)}
+            className={`mb-1 ml-1 flex h-11 max-w-full items-center gap-2 rounded-full border-2 px-4 text-sm ${overlayOn ? "border-teal bg-teal-soft font-bold text-teal" : "border-line text-sub"}`}
+          >
+            <span className="flex shrink-0 gap-1" aria-hidden>
+              {siblings.map((s) => (
+                <span key={s.id} className="h-1 w-5 rounded-full" style={{ backgroundColor: s.color }} />
+              ))}
+            </span>
+            <span className="flex min-w-0">
+              <span className="truncate">{siblings.length === 1 ? siblings[0].name : "きょうだい"}</span>
+              <span className="shrink-0">{overlayOn ? "を重ねています" : "を重ねる"}</span>
+            </span>
+          </button>
+        )}
+        <GrowthChart overlays={overlays} measure={measure} sex={child.sex} points={points} maxMonths={maxMonths} color={color.deep} highlightId={saved?.id} />
         <p className="px-2 pb-1 text-xs leading-relaxed text-sub">
+          {overlays.length > 0 && (
+            <>
+              細い線は、{overlays.map((o) => o.name).join("・")}の同じ月齢のころの記録です。
+              {otherSex.length > 0 && measure !== "foot" && `帯は${child.sex === "male" ? "男の子" : "女の子"}のものなので、${otherSex.map((o) => o.name).join("・")}の線は帯と比べられません。`}
+              <br />
+            </>
+          )}
           {measure === "foot" ? (
             "足のサイズには比べる調査がないので、記録の線だけを出しています。"
           ) : (
@@ -239,6 +275,14 @@ export function HomeView() {
       <RecordList key={child.id} child={child} records={newestFirst(data.records, child.id)} onOpen={() => setPicked({ key: measure, at })} />
     </div>
   );
+}
+
+/** 日付の順の記録を、グラフの点にする（生まれる前の日付のものは外す） */
+function toPoints(records: GrowthRecord[], birth: string, measure: MeasureKey): ChartPoint[] {
+  return records.flatMap((r) => {
+    const m = ageInMonths(birth, r.date);
+    return m === null ? [] : [{ m, v: r[measure]!, id: r.id }];
+  });
 }
 
 function signed(n: number, digits: number): string {
