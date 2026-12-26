@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { childColor, useAppData } from "@/components/use-app-data";
+import { ShareFailedNote, useExport } from "@/components/use-export";
 import { useToday } from "@/components/use-page-state";
 import { GrowthChart, type ChartPoint } from "@/components/growth-chart";
 import { ChildFace } from "@/components/child-face";
@@ -21,8 +22,8 @@ import { RecordList } from "./record-list";
 
 /** 書き出しから何日たったら目立たせるか */
 const EXPORT_WARN_DAYS = 30;
-/** 知らせの中の「取り消す」「元に戻す」 */
-const UNDO = "min-h-11 shrink-0 rounded-full border-2 border-[#c3dbbf] bg-white px-4 font-bold";
+/** 知らせの中の「取り消す」「元に戻す」「書き出す」 */
+const NOTE_BUTTON = "min-h-11 shrink-0 rounded-full border-2 border-[#c3dbbf] bg-white px-4 font-bold";
 /** 切り替えのボタンの文字（5つ並べるので「足のサイズ」は短く） */
 const tabName = (k: MeasureKey) => (k === "foot" ? "足" : MEASURE_LABEL[k].name);
 
@@ -121,12 +122,14 @@ export function HomeView() {
               ✓ {saved ? `${saved.date} の記録を${params.get("edited") === "1" ? "直しました" : "保存しました"}` : `${change!.before!.date} の記録を削除しました`}
             </span>
             {change && (
-              <button onClick={() => undo(change)} className={UNDO}>
+              <button onClick={() => undo(change)} className={NOTE_BUTTON}>
                 {change.before === null ? "取り消す" : "元に戻す"}
               </button>
             )}
           </div>
           {change?.before && cannotUndo === at && <p className="mt-2 font-bold text-red-700">{change.before.date} に別の記録があるため戻せません → 一覧からその日の記録を直してください</p>}
+          {/* 記録が変わるたびに作り直す（前に書き出した「✓」が、次の保存のあとに残らないように） */}
+          <ExportPrompt key={at} />
         </div>
       )}
       {saveError && (
@@ -209,6 +212,27 @@ export function HomeView() {
 function signed(n: number, digits: number): string {
   const s = Math.abs(n).toFixed(digits);
   return n > 0 ? `+${s}` : n < 0 ? `−${s}` : `±${s}`;
+}
+
+/** 記録を変えた直後に、書き出しを勧める（F-16）。勧めるだけで、押さなくてもよい */
+function ExportPrompt() {
+  const [exported, setExported] = useState(false);
+  const { exportCsv, download, shareFailed } = useExport(() => setExported(true));
+  return (
+    <div className="mt-2 space-y-2 border-t-2 border-[#c3dbbf] pt-2" data-testid="export-prompt">
+      {exported ? (
+        <p>✓ 書き出しました。「ファイル」などに保存したか確かめてください</p>
+      ) : (
+        <div className="flex items-center justify-between gap-2">
+          <span>書き出しておきますか？</span>
+          <button type="button" onClick={exportCsv} className={NOTE_BUTTON}>
+            書き出す
+          </button>
+        </div>
+      )}
+      {shareFailed && <ShareFailedNote onDownload={download} />}
+    </div>
+  );
 }
 
 /** 最後に書き出した日（F-08）。30日を超えたら目立たせる */
