@@ -61,7 +61,7 @@ export function ChildFields({ idPrefix, initial, defaultColor, siblings, today, 
       setConfirming(true);
       return;
     }
-    onSubmit({ name: name.trim(), sex, birth, color, ...(pickedFace ? { face: pickedFace } : {}) });
+    onSubmit({ name: name.trim(), sex, birth, color, face: pickedFace });
   }
 
   return (
@@ -109,7 +109,7 @@ export function ChildFields({ idPrefix, initial, defaultColor, siblings, today, 
 
       <ColorPicker legend="色（グラフの線やマークの色）" value={color} onChange={setPickedColor} usedBy={usedColors(siblings, initial?.id)} face={face} />
 
-      <FacePicker value={face} color={color} onChange={setFace} />
+      <FacePicker value={face} auto={pickedFace === undefined} color={color} onChange={setFace} />
 
       {problems.length > 0 && (
         <ul className="space-y-1 text-sm text-red-600">

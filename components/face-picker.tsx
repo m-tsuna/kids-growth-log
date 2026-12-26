@@ -6,17 +6,35 @@ import { ChildFace } from "@/components/child-face";
 import { CHILD_PALETTE, type ChildColorKey } from "@/lib/colors";
 import { FACE_GROUPS, faceLabel, type FaceKey } from "@/lib/faces";
 
-export function FacePicker({ value, color, onChange }: { value: FaceKey; color: ChildColorKey; onChange: (key: FaceKey) => void }) {
+type Props = {
+  value: FaceKey;
+  /** まだ選んでいない（性別と年齢に合わせた顔を見せている）か */
+  auto: boolean;
+  color: ChildColorKey;
+  /** undefined は「おまかせ」に戻す */
+  onChange: (key: FaceKey | undefined) => void;
+};
+
+export function FacePicker({ value, auto, color, onChange }: Props) {
   const p = CHILD_PALETTE[color];
   return (
     <fieldset>
-      <legend className="mb-1 block text-sm font-bold text-teal">顔（{faceLabel(value)}）</legend>
+      <legend className="mb-1 block text-sm font-bold text-teal">顔（{auto ? "おまかせ" : faceLabel(value)}）</legend>
+      <button
+        type="button"
+        aria-pressed={auto}
+        onClick={() => onChange(undefined)}
+        className={`h-11 w-full rounded-full border-2 text-sm ${auto ? "font-bold text-ink" : "border-line bg-white text-sub"}`}
+        style={auto ? { borderColor: p.main, backgroundColor: p.soft } : undefined}
+      >
+        おまかせ（年齢に合わせて変わる）
+      </button>
       {FACE_GROUPS.map((g) => (
         <div key={g.label}>
           <p className="mt-1 text-xs text-sub">{g.label}</p>
           <div className="grid grid-cols-6 gap-1">
             {(Object.keys(g.faces) as FaceKey[]).map((k) => {
-              const on = k === value;
+              const on = !auto && k === value;
               return (
                 <button
                   key={k}
