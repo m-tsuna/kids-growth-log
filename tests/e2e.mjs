@@ -298,6 +298,15 @@ try {
   await clickByText("直した内容を保存する");
   await sleep(300);
   const edited = await stored();
+  const editNotice = await bodyText();
+  // 記録より後の生年月日にすると一言聞かれ、まだ保存されない
+  await openFirst();
+  await setDate("#edit-birth", "2025-04-02");
+  await clickByText("直した内容を保存する");
+  await page.waitForSelector("[role=alert]");
+  const birthAsk = await page.$eval("[role=alert]", (e) => e.innerText);
+  const notSaved = (await stored()).children[0].birth === "2024-03-31";
+  await page.click("[data-testid=child-item] button[aria-expanded]"); // やめる
   await openFirst();
   await setDate("#edit-birth", "2024-04-01");
   await clickByText("直した内容を保存する");
@@ -310,6 +319,14 @@ try {
   await clickByText("削除する");
   await sleep(300);
   const deleted = await stored();
+  // 削除の知らせは画面の中に見え、残った子の「直す」を開け閉めしても「元に戻す」が消えない
+  const visible = await page.$eval("[data-testid=removed]", (e) => {
+    const r = e.getBoundingClientRect();
+    return r.top >= 0 && r.bottom <= window.innerHeight;
+  });
+  await openFirst();
+  await page.click("[data-testid=child-item] button[aria-expanded]");
+  check("T18b", "記録より後の生年月日は一言聞く・CSV の注意が出る・「元に戻す」が画面の中に見える", birthAsk.includes("前の記録が 3件") && notSaved && editNotice.includes("書き出し直してください") && visible, birthAsk.split("\n")[0]);
   await clickByText("元に戻す");
   await sleep(300);
   const restored = await stored();
