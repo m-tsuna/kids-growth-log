@@ -31,7 +31,9 @@ function RecordFormBody() {
   const today = useToday();
 
   const fromUrl = data.children.find((c) => c.id === params.get("child"))?.id;
-  const [childId, setChildId] = useState(fromUrl ?? data.children[0]?.id ?? "");
+  // 手で選んだ子 → 押したリンク（URL）の子 → 1人目 の順。URL の子は state に写さず、開くたびに見る（前に開いた子のまま残らないように）
+  const [pickedChildId, setChildId] = useState<string | null>(null);
+  const childId = pickedChildId ?? fromUrl ?? data.children[0]?.id ?? "";
   // 選んでいなければ今日
   const [pickedDate, setDate] = useState<string | null>(null);
   const date = pickedDate ?? today;
