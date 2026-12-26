@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { ColorPicker } from "@/components/color-picker";
 import { DateField } from "@/components/date-field";
-import { BTN_PRIMARY, INPUT, LABEL } from "@/components/ui";
+import { BTN_PRIMARY, BTN_SECONDARY, INPUT, LABEL, NOTE_WARN } from "@/components/ui";
 import { formatAge, isValidYmd } from "@/lib/age";
 import { checkChild } from "@/lib/children";
 import { resolveColorKeys, type ChildColorKey } from "@/lib/colors";
@@ -23,6 +23,8 @@ type Props = {
   today: string;
   submitLabel: string;
   onSubmit: (input: ChildInput) => void;
+  /** 保存の前に一言聞く文（無ければ null） */
+  warnBirth?: (birth: string) => string | null;
 };
 
 /** 色ごとに、その色を使っている子の呼び名（自分は除く） */
@@ -35,15 +37,27 @@ function usedColors(children: Child[], exceptId?: string): Partial<Record<ChildC
   return used;
 }
 
-export function ChildFields({ idPrefix, initial, defaultColor, siblings, today, submitLabel, onSubmit }: Props) {
+export function ChildFields({ idPrefix, initial, defaultColor, siblings, today, submitLabel, onSubmit, warnBirth }: Props) {
   const [name, setName] = useState(initial?.name ?? "");
   const [sex, setSex] = useState<Sex | null>(initial?.sex ?? null);
   const [birth, setBirth] = useState(initial?.birth ?? "");
   const [pickedColor, setPickedColor] = useState<ChildColorKey | null>(null);
   const color = pickedColor ?? defaultColor;
 
+  const [confirming, setConfirming] = useState(false);
+  const warning = warnBirth?.(birth) ?? null;
+
   const problems = checkChild({ name, birth }, siblings, today, initial?.id);
   const ready = name.trim() !== "" && sex !== null && isValidYmd(birth) && problems.length === 0;
+
+  function submit(force: boolean) {
+    if (!ready || sex === null) return;
+    if (warning && !force) {
+      setConfirming(true);
+      return;
+    }
+    onSubmit({ name: name.trim(), sex, birth, color });
+  }
 
   return (
     // Enter では登録しない（日付を入れている途中の Enter で登録されてしまったため）。ボタンを押したときだけ
@@ -79,7 +93,7 @@ export function ChildFields({ idPrefix, initial, defaultColor, siblings, today, 
       </fieldset>
 
       <div>
-        <DateField id={`${idPrefix}-birth`} label="生年月日" value={birth} today={today} onChange={setBirth} />
+        <DateField id={`${idPrefix}-birth`} label="生年月日" value={birth} today={today} onChange={(v) => { setBirth(v); setConfirming(false); }} />
         {/* 間違いに気づけるよう、今の年齢を見せる */}
         {formatAge(birth, today) !== "—" && (
           <p className="mt-1 text-sm text-ink">
@@ -98,16 +112,23 @@ export function ChildFields({ idPrefix, initial, defaultColor, siblings, today, 
         </ul>
       )}
 
-      <button
-        type="button"
-        disabled={!ready}
-        onClick={() => {
-          if (ready && sex !== null) onSubmit({ name: name.trim(), sex, birth, color });
-        }}
-        className={BTN_PRIMARY}
-      >
-        {submitLabel}
-      </button>
+      {confirming && warning ? (
+        <div role="alert" className={`space-y-3 p-4 ${NOTE_WARN}`}>
+          <p className="text-sm font-bold">{warning}</p>
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => setConfirming(false)} className={BTN_SECONDARY}>
+              見直す
+            </button>
+            <button type="button" disabled={!ready} onClick={() => submit(true)} className={BTN_SECONDARY}>
+              このまま保存
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button type="button" disabled={!ready} onClick={() => submit(false)} className={BTN_PRIMARY}>
+          {submitLabel}
+        </button>
+      )}
     </form>
   );
 }

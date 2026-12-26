@@ -16,6 +16,11 @@ export function checkChild(input: { name: string; birth: string }, children: Chi
   return problems;
 }
 
+/** 生年月日を直すとき、その日より前の記録が何件あるか（グラフに出なくなるので一言聞く） */
+export function countBeforeBirth(records: GrowthRecord[], childId: string, birth: string): number {
+  return records.filter((r) => r.childId === childId && daysBetween(birth, r.date) < 0).length;
+}
+
 /** 削除した子と記録（「元に戻す」で使う） */
 export type RemovedChild = { child: Child; index: number; records: GrowthRecord[] };
 

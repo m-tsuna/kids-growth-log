@@ -8,7 +8,7 @@ import { checkRecord } from "../../lib/validate.ts";
 import { mergeRows, parseCsv, toCsv } from "../../lib/csv.ts";
 import { sanitize } from "../../lib/storage.ts";
 import { bandPosition, percentilesAt } from "../../lib/growth.ts";
-import { checkChild, removeChild, restoreChild } from "../../lib/children.ts";
+import { checkChild, countBeforeBirth, removeChild, restoreChild } from "../../lib/children.ts";
 import { colorKeyOf, firstUnusedColor, withResolvedColors } from "../../lib/colors.ts";
 import type { AppData } from "../../lib/types.ts";
 
@@ -237,6 +237,8 @@ test("子どもの削除：その子の記録だけ消え、残った子の色�
     ],
     lastExportAt: null,
   };
+  assert.equal(countBeforeBirth(data.records, "a", "2025-05-10"), 0);
+  assert.equal(countBeforeBirth(data.records, "a", "2025-05-11"), 1);
   const colorOfB = colorKeyOf(data.children, 1);
   const result = removeChild(data, "a")!;
   assert.deepEqual(result.data.records.map((r) => r.id), ["2"]);

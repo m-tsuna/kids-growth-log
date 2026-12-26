@@ -9,13 +9,11 @@ import { childColor, useAppData } from "@/components/use-app-data";
 import { ChildFace } from "@/components/child-face";
 import { BTN_SECONDARY, CARD, NOTE_OK, NOTE_WARN } from "@/components/ui";
 import { formatAge, todayYmd } from "@/lib/age";
-import { removeChild, restoreChild, type RemovedChild } from "@/lib/children";
+import { countBeforeBirth, removeChild, restoreChild, type RemovedChild } from "@/lib/children";
 import { firstUnusedColor, resolveColorKeys, withResolvedColors } from "@/lib/colors";
 import { getData, newId, setData } from "@/lib/storage";
 import type { Child } from "@/lib/types";
 import { ChildFields, type ChildInput } from "./child-fields";
-
-type Notice = { text: string; removed?: RemovedChild } | null;
 
 export function ChildrenForm() {
   const router = useRouter();
@@ -23,7 +21,10 @@ export function ChildrenForm() {
   const [today] = useState(() => todayYmd());
   const [editingId, setEditingId] = useState<string | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const [notice, setNotice] = useState<Notice>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  // 削除した子と記録。ほかの操作をしても「元に戻す」が消えないよう、知らせとは別に持つ（最後が一番新しい）
+  const [removed, setRemoved] = useState<RemovedChild[]>([]);
+  const lastRemoved = removed.at(-1);
 
   // 直している子がいなくなったら（ほかのタブで消したときなど）、直す画面を閉じた扱いにする
   const editing = data.children.find((c) => c.id === editingId) ?? null;
@@ -49,39 +50,28 @@ export function ChildrenForm() {
     openEdit(null);
     // CSV では「呼び名＋生年月日」で同じ子かを見分けるので、変えたら書き出し直してもらう
     const keyChanged = before.name !== input.name || before.birth !== input.birth;
-    setNotice({
-      text:
-        keyChanged && now.lastExportAt
-          ? `${input.name}の情報を直しました。前に書き出したファイルを読み込むと別の子として登録されるので、「バックアップ」で書き出し直してください`
-          : `${input.name}の情報を直しました`,
-    });
+    setNotice(
+      keyChanged
+        ? `${input.name}の情報を直しました。前の CSV を読み込むと別の子として登録されるので、「バックアップ」で書き出し直してください`
+        : `${input.name}の情報を直しました`,
+    );
   }
 
   function remove(id: string) {
     const result = removeChild(getData(), id);
     if (!result || !setData(result.data)) return;
     openEdit(null);
-    setNotice({ text: `${result.removed.child.name}（${result.removed.child.birth} 生まれ）を削除しました`, removed: result.removed });
+    setRemoved((list) => [...list, result.removed]);
   }
 
-  function undo(removed: RemovedChild) {
-    if (setData(restoreChild(getData(), removed))) setNotice({ text: `${removed.child.name}を元に戻しました` });
+  function undo(target: RemovedChild) {
+    if (!setData(restoreChild(getData(), target))) return;
+    setRemoved((list) => list.filter((r) => r !== target));
+    setNotice(`${target.child.name}を元に戻しました`);
   }
 
   return (
     <div className="space-y-6">
-      {notice && (
-        <div role="status" className={`flex items-center justify-between gap-2 px-4 py-3 text-sm ${NOTE_OK}`}>
-          <span>{notice.text}</span>
-          {notice.removed && (
-            <button type="button" onClick={() => undo(notice.removed!)} className="min-h-11 shrink-0 rounded-full border-2 border-[#c3dbbf] bg-white px-4 font-bold">
-              元に戻す
-            </button>
-          )}
-        </div>
-      )}
-      {saveError && <p className="text-sm text-red-600">{saveError}</p>}
-
       {data.children.length === 0 ? (
         <p className="rounded-[28px] border-2 border-[#c9dcd9] bg-teal-soft p-4 text-sm leading-relaxed text-teal">
           はじめに、記録する子どもを登録してください。記録はこの端末の中にだけ保存され、インターネットには送られません。
@@ -125,6 +115,10 @@ export function ChildrenForm() {
                         today={today}
                         submitLabel="直した内容を保存する"
                         onSubmit={(input) => saveEdit(c, input)}
+                        warnBirth={(birth) => {
+                          const n = birth === c.birth ? 0 : countBeforeBirth(data.records, c.id, birth);
+                          return n > 0 ? `この生年月日より前の記録が ${n}件あり、グラフに出なくなります。生年月日は合っていますか？` : null;
+                        }}
                       />
                       {confirmingDelete ? (
                         <div role="alert" className={`space-y-3 p-4 ${NOTE_WARN}`}>
@@ -161,6 +155,42 @@ export function ChildrenForm() {
           <ChildFields idPrefix="child" defaultColor={firstUnusedColor(data.children)} siblings={data.children} today={today} submitLabel="登録する" onSubmit={register} />
         </section>
       )}
+
+      {/* 知らせは、長い画面のどこにいても見えるよう、下のメニューのすぐ上に固定する */}
+      {(notice || lastRemoved || saveError) && (
+        <div className="fixed inset-x-0 z-20 mx-auto max-w-md space-y-2 px-4" style={{ bottom: "calc(5rem + env(safe-area-inset-bottom))" }}>
+          {saveError && (
+            <p role="alert" className="rounded-2xl border-2 border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+              {saveError}
+            </p>
+          )}
+          {notice && (
+            <div role="status" className={`flex items-center justify-between gap-2 px-4 py-2 text-sm ${NOTE_OK}`}>
+              <span>{notice}</span>
+              <CloseButton onClick={() => setNotice(null)} />
+            </div>
+          )}
+          {lastRemoved && (
+            <div role="status" data-testid="removed" className={`flex items-center gap-1 px-4 py-2 text-sm ${NOTE_OK}`}>
+              <span className="flex-1">
+                {lastRemoved.child.name}（{lastRemoved.child.birth} 生まれ）を削除しました
+              </span>
+              <button type="button" onClick={() => undo(lastRemoved)} className="min-h-11 shrink-0 rounded-full border-2 border-[#c3dbbf] bg-white px-4 font-bold">
+                元に戻す
+              </button>
+              <CloseButton onClick={() => setRemoved((list) => list.slice(0, -1))} />
+            </div>
+          )}
+        </div>
+      )}
     </div>
+  );
+}
+
+function CloseButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" aria-label="知らせを閉じる" onClick={onClick} className="h-11 w-11 shrink-0 text-lg">
+      ×
+    </button>
   );
 }
