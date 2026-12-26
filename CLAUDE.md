@@ -6,12 +6,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 子ども2人の身長・体重などを iPhone で記録し、母子手帳と同じ成長曲線の帯と「前回からの伸び」をグラフで見る Web アプリ（講座「オリジナルシステム①」）。使う人は本人1人。ホーム画面に追加して、アプリのように使う（PWA）。
 
-- 仕様のおおもとは `@requirements.md`。機能は F-01〜F-18 の ID で呼ぶ。MVP（F-01〜F-10）を先に作って公開し、v1.0 以降は1機能ずつ足す
+- 仕様のおおもとは `@requirements.md`。機能は F-01〜F-20 の ID で呼ぶ。MVP（F-01〜F-10）を先に作って公開し、v1.0 以降は1機能ずつ足す
 - 一番大事にすること：**記録を失わない**。ピヨログの書き出しで数字が取り出せなかった経験から生まれたシステム。CSV の書き出し・読み込み（F-07〜F-09）を壊す変更はしない
 
 ## 進捗
 
-- いま：MVP を公開済み（2026-12-24）https://kids-growth-log.vercel.app ／ GitHub m-tsuna/kids-growth-log。2026-12-25 に PR #1（絵本のような見た目・子どもの色を選ぶ F-19）をマージ。次は本人の確認（T12〜T14）・過去の記録の移し替え（T16）→ v1.0 をブランチで
+- いま：MVP を公開済み（2026-12-24）https://kids-growth-log.vercel.app ／ GitHub m-tsuna/kids-growth-log。2026-12-25 に PR #1（絵本のような見た目・子どもの色を選ぶ F-19）をマージ。2026-12-26 に T14 合格、PR #2（年月日の select・子どもの直しと削除 F-13）・PR #3（36種類の顔 F-20）をマージ。次は本人の確認（T12・T13、iPhone）・過去の記録の移し替え（T16）→ 残りの v1.0 をブランチで
 - 細かい経緯・記事の材料は `作業記録.md`
 
 ## 使う技術
@@ -36,6 +36,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **CSV**：形は `requirements.md` の10章（UTF-8 の BOM 付き・全員分を1ファイル）。読み込みで同じ子・同じ日の記録は上書きし、重ねない。読めないファイルのときは今の記録を変えない
 - **ありえない値**：範囲は `requirements.md` の11章。止めずに一言聞き、「このまま保存」も選べる
 - 画面に「成長曲線は目安であり、診断ではありません」を出す
+
+- **入力の画面**：Enter では保存しない。画面を離れたら入れかけを空にする（`components/use-page-state.ts`）。URL の値は state に写さない
 
 ## 見た目のルール
 
