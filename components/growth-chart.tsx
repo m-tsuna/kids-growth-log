@@ -7,13 +7,12 @@
 
 import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, XAxis, YAxis } from "recharts";
 import { bandRows } from "@/lib/growth";
-import type { Measure } from "@/lib/growth-data";
-import type { Sex } from "@/lib/types";
+import type { MeasureKey, Sex } from "@/lib/types";
 
 export type ChartPoint = { m: number; v: number; id: string };
 
 type Props = {
-  measure: Measure;
+  measure: MeasureKey;
   sex: Sex;
   points: ChartPoint[];
   /** 横の軸の右端（月齢） */
@@ -36,6 +35,17 @@ function tickLabel(m: number, max: number): string {
   return `${m / 12}歳`;
 }
 
+/** 縦の軸の目盛り：きりのよい幅で、多くても8本 */
+function yTicks(min: number, max: number): number[] {
+  // 1・2・5 → 10・20・50 → 100… と、8本以内に収まるまで幅を広げる（けた外れの値でも画面が固まらないように）
+  let step = 1;
+  for (let i = 0; (max - min) / step > 7; i++) step = [2, 5, 10][i % 3] * 10 ** Math.floor(i / 3);
+  const out: number[] = [];
+  const first = Math.ceil(min / step) * step;
+  for (let i = 0; i <= 7 && first + i * step <= max; i++) out.push(first + i * step);
+  return out;
+}
+
 export function GrowthChart({ measure, sex, points, maxMonths, color, highlightId }: Props) {
   const band = bandRows(measure, sex, maxMonths).map((r) => ({
     m: r[0],
@@ -45,9 +55,11 @@ export function GrowthChart({ measure, sex, points, maxMonths, color, highlightI
   }));
   const inRange = band.filter((b) => b.m <= maxMonths + 6);
   const values = [...inRange.flatMap((b) => b.outer), ...points.map((p) => p.v)];
-  const step = measure === "weight" ? 1 : 5;
-  const yMin = Math.max(0, Math.floor(Math.min(...values) / step) * step);
-  const yMax = Math.ceil(Math.max(...values) / step) * step;
+  const step = measure === "weight" || measure === "foot" ? 1 : 5;
+  // 帯の無い足のサイズは、記録の上下に1cm ずつ余白を付ける（記録がまだ無ければ 8〜16cm）
+  const pad = measure === "foot" ? 1 : 0;
+  const yMin = values.length === 0 ? 8 : Math.max(0, Math.floor(Math.min(...values) / step) * step - pad);
+  const yMax = values.length === 0 ? 16 : Math.ceil(Math.max(...values) / step) * step + pad;
 
   return (
     <div className="h-72 w-full" data-testid="growth-chart">
@@ -63,7 +75,7 @@ export function GrowthChart({ measure, sex, points, maxMonths, color, highlightI
             allowDataOverflow
             tick={{ fontSize: 11, fill: "#7d7366" }}
           />
-          <YAxis type="number" domain={[yMin, yMax]} allowDataOverflow tick={{ fontSize: 11, fill: "#7d7366" }} width={44} />
+          <YAxis type="number" domain={[yMin, yMax]} allowDataOverflow ticks={yTicks(yMin, yMax)} interval={0} tick={{ fontSize: 11, fill: "#7d7366" }} width={44} />
           <Area data={band} dataKey="outer" stroke="none" fill="#efe3c6" fillOpacity={0.85} activeDot={false} isAnimationActive={false} />
           <Area data={band} dataKey="inner" stroke="none" fill="#e2cfa3" fillOpacity={0.6} activeDot={false} isAnimationActive={false} />
           <Line data={band} dataKey="mid" stroke="#9a8460" strokeDasharray="4 4" strokeWidth={1} dot={false} activeDot={false} isAnimationActive={false} />

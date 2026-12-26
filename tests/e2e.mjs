@@ -409,6 +409,107 @@ try {
   check("T20", "画面を移ると入れかけが空になり、押した子の記録になる", pick1 === "テスト次郎" && pick2 === "テスト太郎" && pick3 === "テスト次郎" && leftover === "" && leftName === "", `${pick1}→${pick2}→${pick3}・残り「${leftover}${leftName}」`);
   await menu("/backup", "[data-testid=last-export]");
 
+  // T21 頭囲だけ・胸囲と足を記録する
+  const bands = () => page.$$eval("[data-testid=growth-chart] path.recharts-area-area", (e) => e.length);
+  const tab = () => page.$eval("[role=tablist][aria-label=項目] [aria-selected=true]", (e) => e.innerText.trim());
+  await openRecord("テスト太郎");
+  await setDate("#record-date", "2025-06-01");
+  await page.type("#record-head", "46.0");
+  await clickByText("保存する");
+  await page.waitForSelector("[data-testid=latest]");
+  await sleep(400);
+  const head = [await tab(), (await latest()).text.includes("46.0"), await bands()];
+  await openRecord("テスト太郎");
+  await setDate("#record-date", "2025-06-01");
+  await page.type("#record-chest", "47.0");
+  await page.type("#record-foot", "13.0");
+  await clickByText("保存する");
+  await page.waitForSelector("[role=alert]");
+  await clickByText("このまま保存");
+  await page.waitForSelector("[data-testid=latest]");
+  await sleep(400);
+  const chest = [await tab(), (await latest()).band, await bands(), (await bodyText()).includes("平成22年の調査")];
+  await clickByText("足");
+  await sleep(400);
+  const foot = [await tab(), (await latest()).text.includes("13.0"), await bands()];
+  const r21 = (await stored()).records.find((r) => r.date === "2025-06-01");
+  check(
+    "T21",
+    "頭囲だけでも保存でき、入れた項目のグラフが出る。胸囲は帯つき・足は帯なし。同じ日に足しても前の値が残る",
+    JSON.stringify([head, chest, foot]) === JSON.stringify([["頭囲", true, 2], ["胸囲", "inside", 2, true], ["足", true, 0]]) && r21.head === 46 && r21.chest === 47 && r21.foot === 13,
+    JSON.stringify([head, chest, foot]),
+  );
+  // 子を切り替えても項目は変わらない。同じ日を入れ直したら、入れた項目に戻る。0 は保存できない。けた外れの値でもグラフが固まらない
+  await openRecord("テスト太郎");
+  await setDate("#record-date", "2025-06-01");
+  await page.type("#record-foot", "0");
+  const zero = await page.$eval("[data-testid=save]", (b) => b.disabled);
+  await page.$eval("#record-foot", (el) => el.select());
+  await page.keyboard.press("Backspace");
+  const saveHead = async (v) => {
+    await page.waitForSelector("#record-head", { visible: true });
+    await setDate("#record-date", "2025-06-01");
+    await page.type("#record-head", v);
+    await clickByText("保存する");
+    await page.waitForSelector("[role=alert]", { visible: true });
+    await clickByText("このまま保存");
+    await page.waitForSelector("[data-testid=latest]", { visible: true });
+    await sleep(400);
+  };
+  await saveHead("46.2");
+  await clickByText("テスト次郎");
+  await sleep(300);
+  const afterSwitch = await tab();
+  await clickByText("テスト太郎");
+  await sleep(300);
+  await clickByText("体重");
+  await clickByText("テスト太郎の記録をつける");
+  await saveHead("46.3");
+  const again = [await tab(), (await latest()).text.includes("46.3")];
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem("kids-growth-log:v1"));
+    s.records.find((r) => r.date === "2025-06-01").head = 8531250000;
+    localStorage.setItem("kids-growth-log:v1", JSON.stringify(s));
+  });
+  await go("/");
+  await clickByText("頭囲");
+  await sleep(400);
+  const huge = await page.$$eval("[data-testid=growth-chart] .recharts-yAxis .recharts-cartesian-axis-tick", (e) => e.length);
+  check("T21b", "子を切り替えても項目はそのまま・入れ直すと入れた項目が出る・0 は保存できない・けた外れでも固まらない", zero && afterSwitch === "頭囲" && again[0] === "頭囲" && again[1] && huge >= 2 && huge <= 8, JSON.stringify([zero, afterSwitch, again, huge]));
+  await page.evaluate((d) => {
+    const s = JSON.parse(localStorage.getItem("kids-growth-log:v1"));
+    s.records = s.records.filter((r) => r.date !== d);
+    localStorage.setItem("kids-growth-log:v1", JSON.stringify(s));
+  }, "2025-06-01");
+  await go("/backup");
+  await page.waitForSelector("[data-testid=import-input]");
+
+  // 6歳3か月を過ぎた子の記録も、グラフの枠の中に点が出る
+  const keep = await page.evaluate(() => {
+    const before = localStorage.getItem("kids-growth-log:v1");
+    const s = JSON.parse(before);
+    s.children.push({ id: "big", name: "テスト大", sex: "male", birth: "2018-01-01" });
+    s.records.push({ id: "bigfoot", childId: "big", date: "2025-09-01", foot: 19, height: 125 });
+    localStorage.setItem("kids-growth-log:v1", JSON.stringify(s));
+    return before;
+  });
+  await go("/?child=big");
+  await page.waitForSelector("[data-testid=latest]");
+  const inFrame = [];
+  for (const t of ["足", "身長"]) {
+    await clickByText(t);
+    await sleep(400);
+    inFrame.push(await page.evaluate(() => {
+      const c = document.querySelector('circle[data-record="bigfoot"]')?.getBoundingClientRect();
+      const g = document.querySelector("[data-testid=growth-chart] .recharts-cartesian-grid").getBoundingClientRect();
+      return Boolean(c) && c.right <= g.right + 8 && c.left >= g.left - 8;
+    }));
+  }
+  check("T21c", "7歳の子の記録もグラフの枠の中に出る", inFrame.every(Boolean) && (await bodyText()).includes("6歳3か月ごろまで"), JSON.stringify(inFrame));
+  await page.evaluate((d) => localStorage.setItem("kids-growth-log:v1", d), keep);
+  await go("/backup");
+  await page.waitForSelector("[data-testid=import-input]");
+
   // T10 形の違うファイルは読み込まず、今の記録は変わらない
   const memo = path.join(tmp, "memo.csv");
   fs.writeFileSync(memo, "これはただのメモです\n買い物：牛乳\n");

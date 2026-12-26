@@ -24,7 +24,7 @@ export default function BackupPage() {
       <p className="mt-6 text-xs leading-relaxed text-sub">
         成長曲線は目安であり、診断ではありません。気になるときは健診や小児科で相談してください。
         <br />
-        成長曲線の数値：こども家庭庁「令和5年乳幼児身体発育調査」
+        成長曲線の数値：こども家庭庁「令和5年乳幼児身体発育調査」（胸囲は厚生労働省「平成22年乳幼児身体発育調査」）
       </p>
     </main>
   );

@@ -7,7 +7,7 @@ import { ageInMonths, ageParts, formatAge, formatInterval, isValidYmd, todayYmd 
 import { checkRecord } from "../../lib/validate.ts";
 import { mergeRows, parseCsv, toCsv } from "../../lib/csv.ts";
 import { sanitize } from "../../lib/storage.ts";
-import { bandPosition, percentilesAt } from "../../lib/growth.ts";
+import { bandPosition, bandRows, percentilesAt } from "../../lib/growth.ts";
 import { checkChild, countBeforeBirth, removeChild, restoreChild } from "../../lib/children.ts";
 import { defaultFace, faceOf } from "../../lib/faces.ts";
 import { colorKeyOf, firstUnusedColor, withResolvedColors } from "../../lib/colors.ts";
@@ -266,4 +266,31 @@ test("顔：選んでいなければ性別と年齢に合わせ、選んだ顔�
   assert.equal(defaultFace("female", "2024-05-10", "2030-05-10"), "schoolLong");
   assert.equal(defaultFace(null, "", "2025-01-01"), "kidShort"); // まだ何も入れていないとき
   assert.equal(faceOf({ id: "a", name: "テスト太郎", sex: "male", birth: "2024-05-10", face: "schoolPony" }, "2025-01-01"), "schoolPony");
+});
+
+test("成長曲線：胸囲は平成22年の表、足のサイズは帯なし", () => {
+  assert.equal(percentilesAt("chest", "male", 0)![3], 32.0); // 表3 出生時 男子 中央値
+  assert.equal(percentilesAt("chest", "female", 1.5)![0], 32.86); // 0年1〜2月未満 女子 3パーセンタイル
+  assert.equal(percentilesAt("chest", "male", 12.5)![6], 50.09); // 1年0〜1月未満 男子 97パーセンタイル
+  assert.equal(percentilesAt("chest", "female", 75)![3], 55.11); // 6年0〜6月未満 女子 中央値
+  assert.equal(bandPosition("chest", "male", 12.5, 46), "inside");
+  assert.equal(bandPosition("foot", "male", 12, 13), null);
+  assert.deepEqual(bandRows("foot", "male", 36), []);
+  assert.equal(percentilesAt("head", "male", 40), null); // 頭囲の帯は途中まで
+});
+
+test("確かめ：頭囲・胸囲・足だけでも保存でき、打ち忘れに候補を出す", () => {
+  const ok = checkRecord({ date: "2025-04-01", head: "46.0", foot: "12.5" }, "2024-04-01", [], "2026-01-01");
+  assert.deepEqual([ok.errors, ok.warnings, ok.values], [[], [], { head: 46, foot: 12.5 }]);
+  const typo = checkRecord({ date: "2025-04-01", head: "460", chest: "あ" }, "2024-04-01", [], "2026-01-01");
+  assert.deepEqual(typo.warnings, ["頭囲は 46.0cm ではありませんか？"]);
+  assert.equal(typo.errors.length, 1);
+});
+
+test("確かめ：0 とけた外れの値は保存させない（CSV が読み込めなくなる・グラフが固まるため）", () => {
+  for (const k of ["height", "weight", "head", "chest", "foot"] as const) {
+    assert.equal(checkRecord({ date: "2025-04-01", [k]: "0" }, "2024-04-01", [], "2026-01-01").errors.length, 1, k);
+    assert.equal(checkRecord({ date: "2025-04-01", [k]: "8531250000" }, "2024-04-01", [], "2026-01-01").errors.length, 1, k);
+  }
+  assert.equal(checkRecord({ date: "2025-04-01", weight: "12500" }, "2024-04-01", [], "2026-01-01").errors.length, 0); // g で入れた体重は聞くだけ
 });

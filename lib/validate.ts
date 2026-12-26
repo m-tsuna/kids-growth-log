@@ -4,26 +4,36 @@
 // - 「確認」：ありえなさそうな値。一言聞くが、「このまま保存」で保存できる
 
 import { daysBetween, isValidYmd } from "./age.ts";
-import type { GrowthRecord } from "./types.ts";
+import { MEASURES, MEASURE_LABEL, OPTIONAL_MEASURES, type GrowthRecord, type MeasureKey } from "./types.ts";
 
 // ===== 範囲（ここを変えれば確かめの基準が変わる） =====
 export const LIMITS = {
   height: { min: 30, max: 130, dropWarn: 3 }, // cm。前回より dropWarn cm 以上低ければ確認
   weight: { min: 1, max: 40 }, // kg
+  head: { min: 25, max: 60 }, // cm
+  chest: { min: 22, max: 80 }, // cm
+  foot: { min: 5, max: 25 }, // cm
 };
+
+/** 欄に薄く出す例 */
+export const EXAMPLE: Record<MeasureKey, string> = { height: "85.3", weight: "12.5", head: "47.5", chest: "49.0", foot: "13.5" };
+
+/** 何も入っていないとき（入れ始める前は画面に出さない） */
+export const NOTHING_ENTERED = "身長・体重などを、どれか1つ入れてください";
+
+/** これ以上は打ち間違いとして保存しない（体重を g で入れた 12500 などは、候補を出して聞くので止めない） */
+const TOO_LARGE = 100000;
 
 export type RecordInput = {
   date: string;
-  /** 欄に入っている文字（空なら測っていない） */
-  height: string;
-  weight: string;
-};
+  /** 欄に入っている文字（空・無しなら測っていない） */
+} & Partial<Record<MeasureKey, string>>;
 
 export type CheckResult = {
   errors: string[];
   warnings: string[];
   /** 保存するときの数値（エラーが無いときだけ使う） */
-  values: { height?: number; weight?: number };
+  values: Partial<Record<MeasureKey, number>>;
 };
 
 /** 欄の文字を数にする。空なら undefined、数でなければ NaN */
@@ -70,11 +80,20 @@ export function checkRecord(
     if (daysBetween(today, input.date) > 0) warnings.push("明日以降の日付です。日付を確かめてください");
   }
 
-  const height = toNumber(input.height);
-  const weight = toNumber(input.weight);
+  const numbers = Object.fromEntries(MEASURES.map((k) => [k, toNumber(input[k] ?? "")])) as Record<MeasureKey, number | undefined>;
+  const { height, weight } = numbers;
   if (Number.isNaN(height)) errors.push("身長は数字で入れてください（例 85.3）");
   if (Number.isNaN(weight)) errors.push("体重は数字で入れてください（例 12.5）");
-  if (height === undefined && weight === undefined) errors.push("身長か体重のどちらかを入れてください");
+  for (const k of OPTIONAL_MEASURES) {
+    if (Number.isNaN(numbers[k])) errors.push(`${MEASURE_LABEL[k].name}は数字で入れてください（例 ${EXAMPLE[k]}）`);
+  }
+  // 0 は CSV の読み込みで断られ、ファイル全体が戻せなくなるので、保存させない
+  for (const k of MEASURES) {
+    const v = numbers[k];
+    if (v === 0) errors.push(`${MEASURE_LABEL[k].name}が 0 になっています → 測っていないときは空のままにしてください`);
+    if (v !== undefined && v >= TOO_LARGE) errors.push(`${MEASURE_LABEL[k].name}のけたが多すぎます → 数字を確かめてください`);
+  }
+  if (MEASURES.every((k) => numbers[k] === undefined)) errors.push(NOTHING_ENTERED);
 
   // 身長の範囲
   if (height !== undefined && !Number.isNaN(height)) {
@@ -103,8 +122,21 @@ export function checkRecord(
     }
   }
 
+  // 頭囲・胸囲・足の範囲
+  for (const k of OPTIONAL_MEASURES) {
+    const v = numbers[k];
+    if (v === undefined || Number.isNaN(v)) continue;
+    const { min, max } = LIMITS[k];
+    if (v >= min && v <= max) continue;
+    const g = guess(v, min, max, [10, 100]);
+    const name = MEASURE_LABEL[k].name;
+    warnings.push(g !== null ? `${name}は ${fmt(g)}cm ではありませんか？` : `${name} ${v}cm は、ふつうの範囲（${min}〜${max}cm）の外です`);
+  }
+
   const values: CheckResult["values"] = {};
-  if (height !== undefined && !Number.isNaN(height)) values.height = height;
-  if (weight !== undefined && !Number.isNaN(weight)) values.weight = weight;
+  for (const k of MEASURES) {
+    const v = numbers[k];
+    if (v !== undefined && !Number.isNaN(v)) values[k] = v;
+  }
   return { errors, warnings, values };
 }
