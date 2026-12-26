@@ -681,6 +681,42 @@ try {
     closed[0].includes("書き出しておきますか？") && closed[1] === null && exportedNow[0].includes("書き出しました") && exportedNow[1] !== null && exportedNow[2].includes("2025-08-01,78") && again23.includes("書き出しておきますか？"),
     JSON.stringify([closed, exportedNow.slice(0, 2), again23]),
   );
+
+  // T24 期間の切り替えと、最後に見ていた子
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem("kids-growth-log:v1"));
+    s.children = [
+      { id: "old", name: "テスト大", sex: "male", birth: "2022-01-01" },
+      { id: "young", name: "テスト小", sex: "male", birth: new Date().toISOString().slice(0, 10) },
+    ];
+    s.records = [["2022-07-01", 67], ["2022-12-01", 73], ["2023-07-01", 80], ["2025-03-01", 95]].map(([date, height], i) => ({ id: `h${i}`, childId: "old", date, height }));
+    localStorage.setItem("kids-growth-log:v1", JSON.stringify(s));
+  });
+  await go("/?child=old");
+  await home();
+  const dots = () => page.$$eval("[data-testid=growth-chart] circle[data-record]", (e) => e.length);
+  const pressed = () => page.$eval('[aria-label="グラフの期間"] [aria-pressed=true]', (e) => e.innerText.trim());
+  const span = [[await pressed(), await dots()]];
+  for (const t of ["0〜1歳", "0〜3歳"]) {
+    await clickByText(t);
+    await sleep(400);
+    span.push([await pressed(), await dots()]);
+  }
+  await clickByText("テスト大の記録をつける");
+  await saveHeight("2025-06-01", "98");
+  span.push([await pressed(), await dots(), await page.$$eval('circle[data-record][r="7"]', (e) => e.length)]);
+  check("T24a", "期間を切り替えると、その期間の点だけになる。期間の外の記録を保存した直後は全部に戻って点が見える", JSON.stringify(span) === JSON.stringify([["全部", 4], ["0〜1歳", 2], ["0〜3歳", 3], ["全部", 5, 1]]), JSON.stringify(span));
+
+  await clickByText("テスト小");
+  await sleep(300);
+  const noRange = (await page.$('[aria-label="グラフの期間"]')) === null;
+  await go("/"); // 開き直す
+  await page.waitForSelector("[data-testid=latest]", { visible: true });
+  const chosen = await page.$eval("[role=tablist][aria-label=子ども] [aria-selected=true]", (e) => e.innerText.trim());
+  await page.click('nav a[href="/record"]');
+  await page.waitForSelector("#record-height", { visible: true });
+  const chosenRecord = await page.$eval("form [aria-pressed=true]", (e) => e.innerText.trim());
+  check("T24b", "開き直しても最後に見ていた子が出て、記録の画面も同じ子。1歳までの子に期間のボタンは出ない", noRange && chosen === "テスト小" && chosenRecord === "テスト小", JSON.stringify([noRange, chosen, chosenRecord]));
   await page.evaluate((d) => localStorage.setItem("kids-growth-log:v1", d), keep22);
   await go("/backup");
   await page.waitForSelector("[data-testid=import-input]");

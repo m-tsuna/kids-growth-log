@@ -6,7 +6,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { childColor, useAppData } from "@/components/use-app-data";
+import { childColor, useAppData, useLastChildId } from "@/components/use-app-data";
 import { ShareFailedNote, isExported, useExport } from "@/components/use-export";
 import { useToday } from "@/components/use-page-state";
 import { GrowthChart, type ChartPoint } from "@/components/growth-chart";
@@ -14,9 +14,9 @@ import { ChildFace } from "@/components/child-face";
 import { faceOf } from "@/lib/faces";
 import { CARD, NOTE_OK, NOTE_WARN } from "@/components/ui";
 import { ageInMonths, daysBetween, formatAge, formatInterval } from "@/lib/age";
-import { bandPosition, percentilesAt } from "@/lib/growth";
+import { bandPosition, fullRange, percentilesAt, rangeOptions } from "@/lib/growth";
 import { canUndo, forgetChange, newestFirst, recallChange, undoChange, type RecordChange } from "@/lib/records";
-import { getData, setData } from "@/lib/storage";
+import { getData, setData, setLastChildId } from "@/lib/storage";
 import { MEASURES, MEASURE_LABEL, formatValue, type MeasureKey } from "@/lib/types";
 import { RecordList } from "./record-list";
 
@@ -36,6 +36,16 @@ export function HomeView() {
   /** 「元に戻す」ができなかった操作の印 */
   const [cannotUndo, setCannotUndo] = useState<string | null>(null);
 
+  /** 押して選んだグラフの期間（右端の月齢）。null は全部 */
+  const [range, setRange] = useState<{ months: number | null; at: string }>({ months: null, at: "" });
+
+  // URL で選んだ子を覚えておき、次に開いたとき・下のメニューで戻ったときも同じ子を見せる
+  const lastId = useLastChildId();
+  const urlId = data.children.find((c) => c.id === params.get("child"))?.id;
+  useEffect(() => {
+    if (urlId) setLastChildId(urlId);
+  }, [urlId]);
+
   // 子どもが1人もいなければ、登録の画面へ案内する
   const noChild = data.children.length === 0;
   useEffect(() => {
@@ -43,7 +53,7 @@ export function HomeView() {
   }, [noChild, router]);
   if (noChild) return <p className="text-sub">子どもの登録の画面に移ります…</p>;
 
-  const childIndex = Math.max(0, data.children.findIndex((c) => c.id === params.get("child")));
+  const childIndex = Math.max(0, data.children.findIndex((c) => c.id === (urlId ?? lastId)));
   const child = data.children[childIndex];
   const color = childColor(data.children, childIndex);
 
@@ -69,9 +79,14 @@ export function HomeView() {
     return m === null ? [] : [{ m, v: r[measure]!, id: r.id }];
   });
 
-  // 横の軸：今の月齢（と記録）が入る長さ。1歳まで・2歳まで・それより先は1歳ごと。帯は表の終わり（6歳すぎ）で切れるが、記録の点はその先も描く
+  // 横の軸：全部なら、今の月齢（と記録）が入る長さ。保存した直後は、選んだ期間の外でもその点が見えるように全部にする
   const nowMonths = Math.max(ageInMonths(child.birth, today) ?? 0, ...points.map((p) => p.m));
-  const maxMonths = nowMonths <= 12 ? 12 : nowMonths <= 24 ? 24 : Math.ceil((nowMonths + 1) / 12) * 12;
+  const full = fullRange(nowMonths);
+  const ranges = rangeOptions(full);
+  const savedMonths = saved ? (ageInMonths(child.birth, saved.date) ?? 0) : 0;
+  const hidesSaved = range.months !== null && range.at !== at && savedMonths > range.months;
+  const picksRange = range.months !== null && ranges.includes(range.months) && !hidesSaved;
+  const maxMonths = picksRange ? range.months! : full;
 
   // 子どもを切り替えても・取り消しても、見ている項目は変えない（URL から保存の印が消えるので、ここで引き継ぐ）
   function selectChild(id: string) {
@@ -180,6 +195,24 @@ export function HomeView() {
       </section>
 
       <section className={`${CARD} !p-2`}>
+        {ranges.length > 0 && (
+          <div className="mb-1 flex justify-end gap-1" role="group" aria-label="グラフの期間">
+            {[...ranges, null].map((m) => {
+              const selected = m === null ? !picksRange : maxMonths === m && picksRange;
+              return (
+                <button
+                  key={m ?? "all"}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => setRange({ months: m, at })}
+                  className={`h-11 rounded-full px-4 text-sm ${selected ? "bg-teal-soft font-bold text-teal" : "text-sub"}`}
+                >
+                  {m === null ? "全部" : `0〜${m / 12}歳`}
+                </button>
+              );
+            })}
+          </div>
+        )}
         <GrowthChart measure={measure} sex={child.sex} points={points} maxMonths={maxMonths} color={color.deep} highlightId={saved?.id} />
         <p className="px-2 pb-1 text-xs leading-relaxed text-sub">
           {measure === "foot" ? (

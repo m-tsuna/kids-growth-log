@@ -54,7 +54,10 @@ export function GrowthChart({ measure, sex, points, maxMonths, color, highlightI
     mid: r[4],
   }));
   const inRange = band.filter((b) => b.m <= maxMonths + 6);
-  const values = [...inRange.flatMap((b) => b.outer), ...points.map((p) => p.v)];
+  const shown = points.filter((p) => p.m <= maxMonths);
+  // 期間の外へ続く線を右端まで引けるよう、1つ先の点まで渡す（点そのものは描かない）
+  const line = points.slice(0, shown.length + 1);
+  const values = [...inRange.flatMap((b) => b.outer), ...shown.map((p) => p.v)];
   const step = measure === "weight" || measure === "foot" ? 1 : 5;
   // 帯の無い足のサイズは、記録の上下に1cm ずつ余白を付ける（記録がまだ無ければ 8〜16cm）
   const pad = measure === "foot" ? 1 : 0;
@@ -80,13 +83,14 @@ export function GrowthChart({ measure, sex, points, maxMonths, color, highlightI
           <Area data={band} dataKey="inner" stroke="none" fill="#e2cfa3" fillOpacity={0.6} activeDot={false} isAnimationActive={false} />
           <Line data={band} dataKey="mid" stroke="#9a8460" strokeDasharray="4 4" strokeWidth={1} dot={false} activeDot={false} isAnimationActive={false} />
           <Line
-            data={points}
+            data={line}
             dataKey="v"
             stroke={color}
             strokeWidth={2.5}
             activeDot={false}
             isAnimationActive={false}
             dot={(p: { cx?: number; cy?: number; payload?: ChartPoint }) => {
+              if (p.payload && p.payload.m > maxMonths) return <g key={p.payload.id} />;
               const big = p.payload?.id === highlightId;
               return (
                 <circle

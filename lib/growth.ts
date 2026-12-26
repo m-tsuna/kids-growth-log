@@ -40,3 +40,16 @@ export function bandRows(measure: MeasureKey, sex: Sex, maxMonths: number): read
   const next = rows.find((r) => r[0] > maxMonths);
   return next ? [...inside, next] : inside;
 }
+
+/** グラフの期間の選択肢（右端の月齢）。これより長い間の記録がある子にだけ出す */
+const RANGES = [12, 36] as const;
+
+/** 全部を見せるときの右端：1歳まで・2歳まで・それより先は1歳ごと。帯は表の終わり（6歳すぎ）で切れるが、記録の点はその先も描く */
+export function fullRange(nowMonths: number): number {
+  return nowMonths <= 12 ? 12 : nowMonths <= 24 ? 24 : Math.ceil((nowMonths + 1) / 12) * 12;
+}
+
+/** 全部より短い期間だけを選択肢にする（1歳までの子は、切り替えても変わらないので空） */
+export function rangeOptions(full: number): number[] {
+  return RANGES.filter((r) => r < full);
+}

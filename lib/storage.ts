@@ -9,6 +9,8 @@ import { isValidYmd } from "./age.ts";
 import { EMPTY_DATA, MEASURES, type AppData, type Child, type GrowthRecord } from "./types.ts";
 
 export const STORAGE_KEY = "kids-growth-log:v1";
+/** 最後に見ていた子の ID。記録とは別に置く（書き換えに失敗しても記録に影響しない） */
+const LAST_CHILD_KEY = "kids-growth-log:last-child";
 
 /**
  * 保存されていた中身を確かめて取り出す。
@@ -98,6 +100,25 @@ export function setData(next: AppData): boolean {
     listeners.forEach((l) => l());
     return false;
   }
+}
+
+/** 最後に見ていた子の ID（まだなら null。もういない子の ID のこともある） */
+export function getLastChildId(): string | null {
+  try {
+    return localStorage.getItem(LAST_CHILD_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setLastChildId(id: string): void {
+  if (getLastChildId() === id) return;
+  try {
+    localStorage.setItem(LAST_CHILD_KEY, id);
+  } catch {
+    // 覚えられなくても、1人目が出るだけなので知らせない
+  }
+  listeners.forEach((l) => l());
 }
 
 /** 記録を消さないようブラウザに頼む（断られても動きは変わらない） */
