@@ -375,6 +375,14 @@ try {
   await sleep(300);
   const pick2 = await selected();
   const leftover = await value("#record-weight");
+  // 逆の順（1人目 → 2人目）でも、押した子が選ばれる
+  await menu("/", "[data-testid=latest]");
+  await clickByText("テスト次郎");
+  await sleep(300);
+  await clickByText("テスト次郎の記録をつける");
+  await page.waitForSelector("#record-weight", { visible: true });
+  await sleep(300);
+  const pick3 = await selected();
   await menu("/", "[data-testid=latest]");
   await page.click('a[aria-label="子どもを登録する"]');
   await page.waitForSelector("#child-name", { visible: true });
@@ -384,7 +392,7 @@ try {
   await page.waitForSelector("#child-name", { visible: true });
   await sleep(300);
   const leftName = await value("#child-name");
-  check("T20", "画面を移ると入れかけが空になり、押した子の記録になる", pick1 === "テスト次郎" && pick2 === "テスト太郎" && leftover === "" && leftName === "", `${pick1}→${pick2}・残り「${leftover}${leftName}」`);
+  check("T20", "画面を移ると入れかけが空になり、押した子の記録になる", pick1 === "テスト次郎" && pick2 === "テスト太郎" && pick3 === "テスト次郎" && leftover === "" && leftName === "", `${pick1}→${pick2}→${pick3}・残り「${leftover}${leftName}」`);
   await menu("/backup", "[data-testid=last-export]");
 
   // T10 形の違うファイルは読み込まず、今の記録は変わらない
