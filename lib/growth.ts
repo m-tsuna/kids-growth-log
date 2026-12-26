@@ -1,12 +1,17 @@
 // 成長曲線の数値を使う計算
 
 import { GROWTH_DATA, PERCENTILES, type GrowthRow, type Measure } from "./growth-data.ts";
-import type { Sex } from "./types.ts";
+import type { MeasureKey, Sex } from "./types.ts";
+
+/** 成長曲線の表がある項目か（足のサイズには無い） */
+function tableOf(measure: MeasureKey, sex: Sex): readonly GrowthRow[] | null {
+  return measure === "foot" ? null : GROWTH_DATA[measure as Measure][sex];
+}
 
 /** その月齢のパーセンタイル値（表の点の間は直線でつなぐ）。表の範囲の外なら null */
-export function percentilesAt(measure: Measure, sex: Sex, months: number): number[] | null {
-  const rows = GROWTH_DATA[measure][sex];
-  if (months < rows[0][0] || months > rows[rows.length - 1][0]) return null;
+export function percentilesAt(measure: MeasureKey, sex: Sex, months: number): number[] | null {
+  const rows = tableOf(measure, sex);
+  if (!rows || months < rows[0][0] || months > rows[rows.length - 1][0]) return null;
   for (let i = 1; i < rows.length; i++) {
     const a = rows[i - 1];
     const b = rows[i];
@@ -19,7 +24,7 @@ export function percentilesAt(measure: Measure, sex: Sex, months: number): numbe
 }
 
 /** 値が帯（3〜97パーセンタイル）のどこにあるか */
-export function bandPosition(measure: Measure, sex: Sex, months: number, value: number): "below" | "inside" | "above" | null {
+export function bandPosition(measure: MeasureKey, sex: Sex, months: number, value: number): "below" | "inside" | "above" | null {
   const p = percentilesAt(measure, sex, months);
   if (!p) return null;
   if (value < p[0]) return "below";
@@ -28,16 +33,16 @@ export function bandPosition(measure: Measure, sex: Sex, months: number, value: 
 }
 
 /** グラフに描く帯の点（表の行のうち、月齢 0〜maxMonths の分） */
-export function bandRows(measure: Measure, sex: Sex, maxMonths: number): readonly GrowthRow[] {
-  const rows = GROWTH_DATA[measure][sex];
+export function bandRows(measure: MeasureKey, sex: Sex, maxMonths: number): readonly GrowthRow[] {
+  const rows = tableOf(measure, sex) ?? [];
   const inside = rows.filter((r) => r[0] <= maxMonths);
   // 範囲の端がちょうど表の点でなければ、次の点まで含めて帯を最後まで描く
   const next = rows.find((r) => r[0] > maxMonths);
   return next ? [...inside, next] : inside;
 }
 
-/** 表の一番大きい月齢 */
-export function maxTableMonths(measure: Measure, sex: Sex): number {
-  const rows = GROWTH_DATA[measure][sex];
-  return rows[rows.length - 1][0];
+/** グラフの横の軸の一番長い月齢（身長の表の終わり＝6歳すぎ）。頭囲の帯は途中で終わるが、記録の点はその先も描く */
+export function maxChartMonths(sex: Sex): number {
+  const rows = GROWTH_DATA.height[sex];
+  return Math.floor(rows[rows.length - 1][0]);
 }

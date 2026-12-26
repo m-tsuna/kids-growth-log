@@ -409,6 +409,44 @@ try {
   check("T20", "画面を移ると入れかけが空になり、押した子の記録になる", pick1 === "テスト次郎" && pick2 === "テスト太郎" && pick3 === "テスト次郎" && leftover === "" && leftName === "", `${pick1}→${pick2}→${pick3}・残り「${leftover}${leftName}」`);
   await menu("/backup", "[data-testid=last-export]");
 
+  // T21 頭囲だけ・胸囲と足を記録する
+  const bands = () => page.$$eval("[data-testid=growth-chart] path.recharts-area-area", (e) => e.length);
+  const tab = () => page.$eval("[role=tablist][aria-label=項目] [aria-selected=true]", (e) => e.innerText.trim());
+  await openRecord("テスト太郎");
+  await setDate("#record-date", "2025-06-01");
+  await page.type("#record-head", "46.0");
+  await clickByText("保存する");
+  await page.waitForSelector("[data-testid=latest]");
+  await sleep(400);
+  const head = [await tab(), (await latest()).text.includes("46.0"), await bands()];
+  await openRecord("テスト太郎");
+  await setDate("#record-date", "2025-06-01");
+  await page.type("#record-chest", "47.0");
+  await page.type("#record-foot", "13.0");
+  await clickByText("保存する");
+  await page.waitForSelector("[role=alert]");
+  await clickByText("このまま保存");
+  await page.waitForSelector("[data-testid=latest]");
+  await sleep(400);
+  const chest = [await tab(), (await latest()).band, await bands(), (await bodyText()).includes("平成22年の調査")];
+  await clickByText("足");
+  await sleep(400);
+  const foot = [await tab(), (await latest()).text.includes("13.0"), await bands()];
+  const r21 = (await stored()).records.find((r) => r.date === "2025-06-01");
+  check(
+    "T21",
+    "頭囲だけでも保存でき、入れた項目のグラフが出る。胸囲は帯つき・足は帯なし。同じ日に足しても前の値が残る",
+    JSON.stringify([head, chest, foot]) === JSON.stringify([["頭囲", true, 2], ["胸囲", "inside", 2, true], ["足", true, 0]]) && r21.head === 46 && r21.chest === 47 && r21.foot === 13,
+    JSON.stringify([head, chest, foot]),
+  );
+  await page.evaluate((d) => {
+    const s = JSON.parse(localStorage.getItem("kids-growth-log:v1"));
+    s.records = s.records.filter((r) => r.date !== d);
+    localStorage.setItem("kids-growth-log:v1", JSON.stringify(s));
+  }, "2025-06-01");
+  await go("/backup");
+  await page.waitForSelector("[data-testid=import-input]");
+
   // T10 形の違うファイルは読み込まず、今の記録は変わらない
   const memo = path.join(tmp, "memo.csv");
   fs.writeFileSync(memo, "これはただのメモです\n買い物：牛乳\n");

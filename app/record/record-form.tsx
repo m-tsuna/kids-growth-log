@@ -1,7 +1,7 @@
 "use client";
 
-// 記録する（F-03・F-04）：子ども → 測った日 → 身長 → 体重 → 保存
-// - 必須（日付・身長か体重のどちらか）が入るまで保存を押せない
+// 記録する（F-03・F-04）：子ども → 測った日 → 身長 → 体重 →（なくてもよい）頭囲・胸囲・足 → 保存
+// - 必須（日付・どれか1つの値）が入るまで保存を押せない
 // - ありえなさそうな値は一言聞き、「このまま保存」も選べる
 // - 保存したらホームに戻り、新しい点を見せる
 
@@ -15,9 +15,9 @@ import { ChildFace } from "@/components/child-face";
 import { faceOf } from "@/lib/faces";
 import { BTN_PRIMARY, BTN_SECONDARY, CARD, INPUT, LABEL, NOTE_WARN } from "@/components/ui";
 import { formatAge, isValidYmd } from "@/lib/age";
-import { checkRecord } from "@/lib/validate";
+import { EXAMPLE, NOTHING_ENTERED, checkRecord } from "@/lib/validate";
 import { newId, setData } from "@/lib/storage";
-import type { GrowthRecord } from "@/lib/types";
+import { MEASURES, MEASURE_LABEL, OPTIONAL_MEASURES, formatValue, type GrowthRecord, type MeasureKey } from "@/lib/types";
 
 export function RecordForm() {
   // 画面を離れたら入れかけを空にする（別の子の記録として保存しないように）
@@ -37,8 +37,7 @@ function RecordFormBody() {
   // 選んでいなければ今日
   const [pickedDate, setDate] = useState<string | null>(null);
   const date = pickedDate ?? today;
-  const [height, setHeight] = useState("");
-  const [weight, setWeight] = useState("");
+  const [inputs, setInputs] = useState<Partial<Record<MeasureKey, string>>>({});
   /** 確認の文を出している最中か（出したあとに値を変えたら消す） */
   const [confirming, setConfirming] = useState(false);
 
@@ -53,13 +52,13 @@ function RecordFormBody() {
   const child = data.children[childIndex];
   const others = data.records.filter((r) => r.childId === child.id && r.date !== date);
   const sameDay = data.records.find((r) => r.childId === child.id && r.date === date);
-  const result = checkRecord({ date, height, weight }, child.birth, others, today);
+  const result = checkRecord({ date, ...inputs }, child.birth, others, today);
   const warnings = [...result.warnings];
   if (sameDay) {
-    const before = [sameDay.height !== undefined && `身長 ${sameDay.height}cm`, sameDay.weight !== undefined && `体重 ${sameDay.weight}kg`]
-      .filter(Boolean)
+    const before = MEASURES.filter((k) => sameDay[k] !== undefined)
+      .map((k) => `${MEASURE_LABEL[k].name} ${formatValue(k, sameDay[k]!)}${MEASURE_LABEL[k].unit}`)
       .join("・");
-    warnings.push(`この日の記録（${before}）がもうあります。入れた値で置き換えます`);
+    warnings.push(`この日の記録（${before}）がもうあります。入れた項目だけ置き換えます`);
   }
   const canSave = result.errors.length === 0;
 
@@ -74,9 +73,12 @@ function RecordFormBody() {
     const records = sameDay ? data.records.map((r) => (r.id === sameDay.id ? record : r)) : [...data.records, record];
     if (setData({ ...data, records })) {
       // 新しい記録だけ「取り消す」を出す（置き換えたときは元の値に戻せないため）
-      router.push(`/?child=${child.id}&saved=${record.id}${sameDay ? "" : "&new=1"}`);
+      router.push(`/?child=${child.id}&saved=${record.id}&show=${MEASURES.filter((k) => result.values[k] !== undefined).join(".")}${sameDay ? "" : "&new=1"}`);
     }
   }
+
+  const anyInput = MEASURES.some((k) => (inputs[k] ?? "") !== "");
+  const setInput = (k: MeasureKey, v: string) => edit(() => setInputs((now) => ({ ...now, [k]: v })));
 
   const edit = (fn: () => void) => {
     fn();
@@ -127,15 +129,28 @@ function RecordFormBody() {
       </div>
 
       <div className="grid grid-cols-2 gap-3">
-        <NumberField id="record-height" label="身長" unit="cm" example="85.3" value={height} onChange={(v) => edit(() => setHeight(v))} />
-        <NumberField id="record-weight" label="体重" unit="kg" example="12.5" value={weight} onChange={(v) => edit(() => setWeight(v))} />
+        {(["height", "weight"] as const).map((k) => (
+          <NumberField key={k} measure={k} value={inputs[k] ?? ""} onChange={(v) => setInput(k, v)} />
+        ))}
       </div>
       <p className="-mt-3 text-xs text-sub">どちらか1つだけでも保存できます</p>
 
-      {result.errors.length > 0 && (height !== "" || weight !== "" || !isValidYmd(date)) && (
+      <fieldset className="rounded-[20px] bg-teal-soft p-3" data-testid="optional">
+        <legend className="sr-only">なくてもよい項目</legend>
+        <p className="mb-2 text-sm text-sub">
+          <span className="font-bold text-teal">なくてもよい</span>（健診などで測ったときだけ）
+        </p>
+        <div className="grid grid-cols-3 gap-2">
+          {OPTIONAL_MEASURES.map((k) => (
+            <NumberField key={k} measure={k} small value={inputs[k] ?? ""} onChange={(v) => setInput(k, v)} />
+          ))}
+        </div>
+      </fieldset>
+
+      {result.errors.length > 0 && (anyInput || !isValidYmd(date)) && (
         <ul className="space-y-1 text-sm text-red-600">
           {result.errors
-            .filter((e) => !(e.startsWith("身長か体重") && height === "" && weight === ""))
+            .filter((e) => !(e === NOTHING_ENTERED && !anyInput))
             .map((e) => (
               <li key={e}>{e}</li>
             ))}
@@ -180,23 +195,27 @@ function RecordFormBody() {
   );
 }
 
-function NumberField(props: { id: string; label: string; unit: string; example: string; value: string; onChange: (v: string) => void }) {
+/** 数字の欄。small は3つ並べる「なくてもよい」の欄（単位を見出しに入れて幅を節約する） */
+function NumberField({ measure, value, onChange, small = false }: { measure: MeasureKey; value: string; onChange: (v: string) => void; small?: boolean }) {
+  const { name, unit } = MEASURE_LABEL[measure];
+  const id = `record-${measure}`;
   return (
-    <div>
-      <label htmlFor={props.id} className={LABEL}>
-        {props.label}
+    <div className="min-w-0">
+      <label htmlFor={id} className={LABEL}>
+        {small ? `${measure === "foot" ? "足" : name}（${unit}）` : name}
       </label>
       <div className="flex items-center gap-1">
         <input
-          id={props.id}
+          id={id}
           inputMode="decimal"
           autoComplete="off"
-          placeholder={props.example}
-          value={props.value}
-          onChange={(e) => props.onChange(e.target.value)}
+          aria-label={`${name}（${unit}）`}
+          placeholder={EXAMPLE[measure]}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
           className={`${INPUT} min-w-0 text-right !text-lg`}
         />
-        <span className="text-sub">{props.unit}</span>
+        {!small && <span className="text-sub">{unit}</span>}
       </div>
     </div>
   );

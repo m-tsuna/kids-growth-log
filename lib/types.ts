@@ -19,9 +19,12 @@ export type Child = {
   face?: FaceKey;
 };
 
-/** 測った値の項目（MVP では身長・体重だけを画面で使う） */
+/** 測った値の項目（この順に画面・CSV に並ぶ） */
 export const MEASURES = ["height", "weight", "head", "chest", "foot"] as const;
 export type MeasureKey = (typeof MEASURES)[number];
+
+/** 測っていなくてもよい項目（記録の画面で「なくてもよい」の囲みに入れる） */
+export const OPTIONAL_MEASURES = ["head", "chest", "foot"] as const satisfies readonly MeasureKey[];
 
 /** 1回の記録。測っていない項目は入れない */
 export type GrowthRecord = {

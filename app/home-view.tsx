@@ -13,20 +13,21 @@ import { ChildFace } from "@/components/child-face";
 import { faceOf } from "@/lib/faces";
 import { CARD, NOTE_OK, NOTE_WARN } from "@/components/ui";
 import { ageInMonths, daysBetween, formatAge, formatInterval } from "@/lib/age";
-import { bandPosition, maxTableMonths } from "@/lib/growth";
+import { bandPosition, maxChartMonths, percentilesAt } from "@/lib/growth";
 import { setData } from "@/lib/storage";
-import { MEASURE_LABEL, formatValue, type GrowthRecord } from "@/lib/types";
+import { MEASURES, MEASURE_LABEL, formatValue, type GrowthRecord, type MeasureKey } from "@/lib/types";
 
 /** 書き出しから何日たったら目立たせるか */
 const EXPORT_WARN_DAYS = 30;
-const SHOWN = ["height", "weight"] as const; // MVP で見られる項目
+/** 切り替えのボタンの文字（5つ並べるので「足のサイズ」は短く） */
+const tabName = (k: MeasureKey) => (k === "foot" ? "足" : MEASURE_LABEL[k].name);
 
 export function HomeView() {
   const router = useRouter();
   const params = useSearchParams();
   const { data } = useAppData();
   const today = useToday();
-  const [measure, setMeasure] = useState<(typeof SHOWN)[number]>("height");
+  const [picked, setPicked] = useState<{ key: MeasureKey; savedKey: string } | null>(null);
 
   // 子どもが1人もいなければ、登録の画面へ案内する
   const noChild = data.children.length === 0;
@@ -38,6 +39,15 @@ export function HomeView() {
   const childIndex = Math.max(0, data.children.findIndex((c) => c.id === params.get("child")));
   const child = data.children[childIndex];
   const color = childColor(data.children, childIndex);
+
+  const savedId = params.get("saved");
+  const saved = data.records.find((r) => r.id === savedId && r.childId === child.id);
+  // 見せる項目：押して選んだもの。ただし保存した直後は、いま入れた項目（URL の show）の点が見えるようにする
+  const show = saved ? (params.get("show") ?? "") : "";
+  const entered = MEASURES.filter((k) => show.split(".").includes(k));
+  const savedKey = saved ? `${saved.id}/${show}` : "";
+  const keepPicked = picked !== null && (entered.length === 0 || picked.savedKey === savedKey || entered.includes(picked.key));
+  const measure: MeasureKey = keepPicked ? picked.key : (entered[0] ?? "height");
   const unit = MEASURE_LABEL[measure].unit;
 
   // この子の、この項目の記録（日付の順）
@@ -53,10 +63,7 @@ export function HomeView() {
 
   // 横の軸：今の月齢（と記録）が入る長さ。1歳まで・2歳まで・それより先は1歳ごと（表は6歳まで）
   const nowMonths = Math.max(ageInMonths(child.birth, today) ?? 0, ...points.map((p) => p.m));
-  const maxMonths = Math.min(nowMonths <= 12 ? 12 : nowMonths <= 24 ? 24 : Math.ceil((nowMonths + 1) / 12) * 12, Math.floor(maxTableMonths(measure, child.sex)));
-
-  const savedId = params.get("saved");
-  const saved = data.records.find((r) => r.id === savedId && r.childId === child.id);
+  const maxMonths = Math.min(nowMonths <= 12 ? 12 : nowMonths <= 24 ? 24 : Math.ceil((nowMonths + 1) / 12) * 12, maxChartMonths(child.sex));
 
   function selectChild(id: string) {
     router.replace(`/?child=${id}`, { scroll: false });
@@ -99,17 +106,17 @@ export function HomeView() {
         </div>
       )}
 
-      {/* 身長・体重の切り替え */}
-      <div className="grid grid-cols-2 gap-1 rounded-full border-2 border-line bg-card p-1" role="tablist" aria-label="項目">
-        {SHOWN.map((k) => (
+      {/* 項目の切り替え */}
+      <div className="grid grid-cols-5 gap-1 rounded-full border-2 border-line bg-card p-1" role="tablist" aria-label="項目">
+        {MEASURES.map((k) => (
           <button
             key={k}
             role="tab"
             aria-selected={measure === k}
-            onClick={() => setMeasure(k)}
-            className={`h-11 rounded-full text-base ${measure === k ? "bg-teal font-bold text-white" : "text-sub"}`}
+            onClick={() => setPicked({ key: k, savedKey })}
+            className={`h-11 rounded-full text-sm ${measure === k ? "bg-teal font-bold text-white" : "text-sub"}`}
           >
-            {MEASURE_LABEL[k].name}
+            {tabName(k)}
           </button>
         ))}
       </div>
@@ -144,7 +151,15 @@ export function HomeView() {
       <section className={`${CARD} !p-2`}>
         <GrowthChart measure={measure} sex={child.sex} points={points} maxMonths={maxMonths} color={color.deep} highlightId={saved?.id} />
         <p className="px-2 pb-1 text-xs leading-relaxed text-sub">
-          砂色の帯は、同じ月齢の{child.sex === "male" ? "男の子" : "女の子"}の94%が入る範囲（母子手帳の帯と同じ）。点線が真ん中です。
+          {measure === "foot" ? (
+            "足のサイズには比べる調査がないので、記録の線だけを出しています。"
+          ) : (
+            <>
+              砂色の帯は、同じ月齢の{child.sex === "male" ? "男の子" : "女の子"}の94%が入る範囲{measure !== "chest" && "（母子手帳の帯と同じ）"}。点線が真ん中です。
+              {measure === "chest" && "胸囲の帯は平成22年の調査です（新しい調査では測っていないため）。"}
+              {measure === "head" && percentilesAt("head", child.sex, maxMonths) === null && "頭囲の帯は、調査のある2歳9か月ごろまでです。"}
+            </>
+          )}
           <br />
           成長曲線は目安であり、診断ではありません。気になるときは健診や小児科で相談してください。
         </p>
