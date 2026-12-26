@@ -9,24 +9,33 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { childColor, useAppData } from "@/components/use-app-data";
+import { useLeaveCount, useToday } from "@/components/use-page-state";
 import { DateField } from "@/components/date-field";
 import { ChildFace } from "@/components/child-face";
 import { BTN_PRIMARY, BTN_SECONDARY, CARD, INPUT, LABEL, NOTE_WARN } from "@/components/ui";
-import { formatAge, isValidYmd, todayYmd } from "@/lib/age";
+import { formatAge, isValidYmd } from "@/lib/age";
 import { checkRecord } from "@/lib/validate";
 import { newId, setData } from "@/lib/storage";
 import type { GrowthRecord } from "@/lib/types";
 
 export function RecordForm() {
+  // 画面を離れたら入れかけを空にする（別の子の記録として保存しないように）
+  return <RecordFormBody key={useLeaveCount()} />;
+}
+
+function RecordFormBody() {
   const router = useRouter();
   const params = useSearchParams();
   const { data, saveError } = useAppData();
-  const [today] = useState(() => todayYmd());
+  const today = useToday();
 
   const fromUrl = data.children.find((c) => c.id === params.get("child"))?.id;
-  const [childId, setChildId] = useState(fromUrl ?? data.children[0]?.id ?? "");
-  const [date, setDate] = useState(today);
-  const [dateIncomplete, setDateIncomplete] = useState(false);
+  // 手で選んだ子 → 押したリンク（URL）の子 → 1人目 の順。URL の子は state に写さず、開くたびに見る（前に開いた子のまま残らないように）
+  const [pickedChildId, setChildId] = useState<string | null>(null);
+  const childId = pickedChildId ?? fromUrl ?? data.children[0]?.id ?? "";
+  // 選んでいなければ今日
+  const [pickedDate, setDate] = useState<string | null>(null);
+  const date = pickedDate ?? today;
   const [height, setHeight] = useState("");
   const [weight, setWeight] = useState("");
   /** 確認の文を出している最中か（出したあとに値を変えたら消す） */
@@ -51,7 +60,7 @@ export function RecordForm() {
       .join("・");
     warnings.push(`この日の記録（${before}）がもうあります。入れた値で置き換えます`);
   }
-  const canSave = result.errors.length === 0 && !dateIncomplete;
+  const canSave = result.errors.length === 0;
 
   function save(force: boolean) {
     if (!canSave) return;
@@ -76,10 +85,8 @@ export function RecordForm() {
   return (
     <form
       className={`space-y-5 ${CARD}`}
-      onSubmit={(e) => {
-        e.preventDefault();
-        save(false);
-      }}
+      // Enter では保存しない（入れている途中の Enter で保存されないように）。ボタンを押したときだけ
+      onSubmit={(e) => e.preventDefault()}
     >
       <fieldset>
         <legend className={LABEL}>だれの記録？</legend>
@@ -104,16 +111,12 @@ export function RecordForm() {
 
       <div>
         <DateField
+          key={today}
           id="record-date"
           label="測った日"
           value={date}
-          max={today}
-          onChange={(v, bad) =>
-            edit(() => {
-              setDate(v);
-              setDateIncomplete(bad);
-            })
-          }
+          today={today}
+          onChange={(v) => edit(() => setDate(v))}
         />
         {isValidYmd(date) && formatAge(child.birth, date) !== "—" && (
           <p className="mt-1 text-sm text-ink">
@@ -156,7 +159,9 @@ export function RecordForm() {
         </div>
       ) : (
         <button
-          type="submit"
+          type="button"
+          data-testid="save"
+          onClick={() => save(false)}
           disabled={!canSave}
           className={BTN_PRIMARY}
         >

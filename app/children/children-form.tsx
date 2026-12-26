@@ -1,63 +1,90 @@
 "use client";
 
-// 子どもの登録（F-01）：呼び名 → 性別 → 生年月日 → 色 → 登録
-// 登録した子の色は、上の一覧でいつでも変えられる（押すとすぐ保存する）
+// 子どもの登録（F-01）と、登録した子の直し・削除（F-13）
+// 削除は一言確かめてから行い、消したあとも「元に戻す」で記録ごと戻せる
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { childColor, useAppData } from "@/components/use-app-data";
+import { useLeaveCount, useToday } from "@/components/use-page-state";
 import { ChildFace } from "@/components/child-face";
-import { ColorPicker } from "@/components/color-picker";
-import { DateField } from "@/components/date-field";
-import { BTN_PRIMARY, CARD, INPUT, LABEL } from "@/components/ui";
-import { daysBetween, formatAge, isValidYmd, todayYmd } from "@/lib/age";
-import { firstUnusedColor, resolveColorKeys, withResolvedColors, type ChildColorKey } from "@/lib/colors";
-import { newId, setData } from "@/lib/storage";
-import type { Child, Sex } from "@/lib/types";
-
-const NAME_MAX = 20;
-
-/** 色ごとに、その色を使っている子の呼び名（自分は除く） */
-function usedColors(children: Child[], exceptId?: string): Partial<Record<ChildColorKey, string>> {
-  const used: Partial<Record<ChildColorKey, string>> = {};
-  const keys = resolveColorKeys(children);
-  children.forEach((c, i) => {
-    if (c.id !== exceptId) used[keys[i]] ??= c.name;
-  });
-  return used;
-}
+import { BTN_SECONDARY, CARD, NOTE_OK, NOTE_WARN } from "@/components/ui";
+import { formatAge } from "@/lib/age";
+import { countBeforeBirth, removeChild, restoreChild, type RemovedChild } from "@/lib/children";
+import { firstUnusedColor, resolveColorKeys, withResolvedColors } from "@/lib/colors";
+import { getData, newId, setData } from "@/lib/storage";
+import type { Child } from "@/lib/types";
+import { ChildFields, type ChildInput } from "./child-fields";
 
 export function ChildrenForm() {
   const router = useRouter();
   const { data, saveError } = useAppData();
-  const [today] = useState(() => todayYmd());
-  const [name, setName] = useState("");
-  const [sex, setSex] = useState<Sex | null>(null);
-  const [birth, setBirth] = useState("");
-  const [birthIncomplete, setBirthIncomplete] = useState(false);
-  // 選んでいなければ、ほかの子がまだ使っていない色
-  const [pickedColor, setPickedColor] = useState<ChildColorKey | null>(null);
-  const color = pickedColor ?? firstUnusedColor(data.children);
+  const today = useToday();
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  // 削除した子と記録。ほかの操作をしても「元に戻す」が消えないよう、知らせとは別に持つ（最後が一番新しい）。
+  // 押し間違いで失わないよう、閉じるボタンは付けない
+  const [removed, setRemoved] = useState<RemovedChild[]>([]);
+  const leaveCount = useLeaveCount();
+  // 画面を離れたら、直しかけ・知らせも閉じる
+  useLayoutEffect(
+    () => () => {
+      setEditingId(null);
+      setConfirmingDelete(false);
+      setNotice(null);
+    },
+    [],
+  );
+  const lastRemoved = removed.at(-1);
 
-  const trimmed = name.trim();
-  const problems: string[] = [];
-  if (trimmed.length > NAME_MAX) problems.push(`呼び名は${NAME_MAX}文字までにしてください`);
-  if (birth !== "" && !isValidYmd(birth)) problems.push("生年月日の年は4けたで入れてください");
-  if (isValidYmd(birth) && daysBetween(today, birth) > 0) problems.push("生年月日が明日以降になっています");
-  if (data.children.some((c) => c.name === trimmed && c.birth === birth)) problems.push("同じ呼び名・生年月日の子が、もう登録されています");
-  const ready = trimmed !== "" && sex !== null && isValidYmd(birth) && !birthIncomplete && problems.length === 0;
+  // 直している子がいなくなったら（ほかのタブで消したときなど）、直す画面を閉じた扱いにする
+  const editing = data.children.find((c) => c.id === editingId) ?? null;
 
-  function register() {
-    if (!ready || sex === null) return;
-    const child: Child = { id: newId(), name: trimmed, sex, birth, color };
+  function openEdit(id: string | null) {
+    setEditingId(id);
+    setConfirmingDelete(false);
+    setNotice(null);
+  }
+
+  function register(input: ChildInput) {
+    const child: Child = { id: newId(), ...input };
+    const now = getData();
     // 前からいる子の色を先に決めてから足す（新しい子の色のせいで、前からいる子の色が変わらないように）
-    if (setData({ ...data, children: [...withResolvedColors(data.children), child] })) {
+    if (setData({ ...now, children: [...withResolvedColors(now.children), child] })) {
       router.push(`/?child=${child.id}`);
     }
   }
 
-  function changeColor(id: string, key: ChildColorKey) {
-    setData({ ...data, children: withResolvedColors(data.children).map((c) => (c.id === id ? { ...c, color: key } : c)) });
+  function saveEdit(before: Child, input: ChildInput) {
+    const now = getData();
+    if (!setData({ ...now, children: withResolvedColors(now.children).map((c) => (c.id === before.id ? { ...c, ...input } : c)) })) return;
+    openEdit(null);
+    // CSV では「呼び名＋生年月日」で同じ子かを見分けるので、変えたら書き出し直してもらう
+    const keyChanged = before.name !== input.name || before.birth !== input.birth;
+    setNotice(
+      keyChanged
+        ? `${input.name}の情報を直しました。前の CSV を読み込むと別の子として登録されるので、「バックアップ」で書き出し直してください`
+        : `${input.name}の情報を直しました`,
+    );
+  }
+
+  function remove(id: string) {
+    const result = removeChild(getData(), id);
+    if (!result || !setData(result.data)) return;
+    openEdit(null);
+    setRemoved((list) => [...list, result.removed]);
+  }
+
+  function undo(target: RemovedChild) {
+    const next = restoreChild(getData(), target);
+    if (!next) {
+      setNotice(`同じ呼び名・生年月日の「${target.child.name}」がいるため戻せません → いまいる子の呼び名か生年月日を直してから、もう一度押してください`);
+      return;
+    }
+    if (!setData(next)) return;
+    setRemoved((list) => list.filter((r) => r !== target));
+    setNotice(`${target.child.name}を元に戻しました`);
   }
 
   return (
@@ -72,103 +99,119 @@ export function ChildrenForm() {
           <ul className="space-y-3">
             {data.children.map((c, i) => {
               const p = childColor(data.children, i);
+              const open = editing?.id === c.id;
+              const count = data.records.filter((r) => r.childId === c.id).length;
               return (
                 <li key={c.id} data-testid="child-item" className="rounded-[24px] border-2 p-3" style={{ backgroundColor: p.soft, borderColor: p.main }}>
-                  <div className="mb-2 flex items-center gap-2">
+                  <div className="flex items-center gap-2">
                     <ChildFace color={p.main} size={40} />
-                    <div>
-                      <span className="font-bold">{c.name}</span>
+                    <div className="min-w-0 flex-1">
+                      <span className="font-bold [overflow-wrap:anywhere]">{c.name}</span>
                       <span className="block text-xs text-sub">
-                        {c.sex === "male" ? "男の子" : "女の子"}・{c.birth} 生まれ（{formatAge(c.birth, today)}）
+                        {c.sex === "male" ? "男の子" : "女の子"}・{c.birth} 生まれ（{formatAge(c.birth, today)}）・記録 {count}件
                       </span>
                     </div>
+                    <button
+                      type="button"
+                      aria-expanded={open}
+                      aria-label={open ? `${c.name}を直すのをやめる` : `${c.name}を直す`}
+                      onClick={() => openEdit(open ? null : c.id)}
+                      className="h-11 shrink-0 rounded-full border-2 border-line bg-white px-4 text-sm font-bold text-ink"
+                    >
+                      {open ? "やめる" : "直す"}
+                    </button>
                   </div>
-                  <ColorPicker
-                    legend={`${c.name}の色`}
-                    showLegend={false}
-                    value={resolveColorKeys(data.children)[i]}
-                    onChange={(k) => changeColor(c.id, k)}
-                    usedBy={usedColors(data.children, c.id)}
-                  />
+
+                  {open && (
+                    <div className="mt-3 space-y-3 rounded-[20px] bg-card p-3">
+                      <ChildFields
+                        idPrefix="edit"
+                        initial={c}
+                        defaultColor={resolveColorKeys(data.children)[i]}
+                        siblings={data.children}
+                        today={today}
+                        submitLabel="直した内容を保存する"
+                        onSubmit={(input) => saveEdit(c, input)}
+                        warnBirth={(birth) => {
+                          const n = birth === c.birth ? 0 : countBeforeBirth(data.records, c.id, birth);
+                          return n > 0 ? `この生年月日より前の記録が ${n}件あり、グラフに出なくなります。生年月日は合っていますか？` : null;
+                        }}
+                      />
+                      {confirmingDelete ? (
+                        <div role="alert" className={`space-y-3 p-4 ${NOTE_WARN}`}>
+                          <p className="text-base font-bold">
+                            {c.name}（{c.birth} 生まれ）と、記録 {count}件を削除しますか？
+                          </p>
+                          <p className="text-sm">
+                            すぐなら「元に戻す」で戻せますが、この画面を離れると戻せません。{count > 0 && "心配なときは、先に「バックアップ」で書き出してください。"}
+                          </p>
+                          <div className="grid grid-cols-2 gap-2">
+                            <button type="button" onClick={() => setConfirmingDelete(false)} className={BTN_SECONDARY}>
+                              残す
+                            </button>
+                            <button type="button" onClick={() => remove(c.id)} className="h-12 w-full rounded-full border-b-4 border-red-900 bg-red-700 text-base font-bold text-white">
+                              削除する
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <button type="button" onClick={() => setConfirmingDelete(true)} className="h-11 w-full text-sm text-red-700 underline">
+                          この子を削除する…
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </li>
               );
             })}
           </ul>
-          <p className="mt-2 text-xs text-sub">色を押すと、すぐに変わります</p>
         </section>
       )}
 
-      <form
-        className={`space-y-5 ${CARD}`}
-        onSubmit={(e) => {
-          e.preventDefault();
-          register();
-        }}
-      >
-        <h2 className="font-bold text-ink">{data.children.length === 0 ? "1人目を登録" : "もう1人登録"}</h2>
-        <div>
-          <label htmlFor="child-name" className={LABEL}>
-            呼び名
-          </label>
-          <input
-            id="child-name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="例）上の子"
-            autoComplete="off"
-            className={INPUT}
-          />
-          <p className="mt-1 text-xs text-sub">本名でなくてかまいません</p>
-        </div>
+      {/* 直している間は、入れる欄が2つ並ばないように登録の枠を隠す（外すと、入れかけの内容が消えるので hidden にする） */}
+      <section hidden={editing !== null} className={`space-y-5 ${CARD}`}>
+          <h2 className="font-bold text-ink">{data.children.length === 0 ? "1人目を登録" : "もう1人登録"}</h2>
+          <ChildFields key={leaveCount} idPrefix="child" defaultColor={firstUnusedColor(data.children)} siblings={data.children} today={today} submitLabel="登録する" onSubmit={register} />
+      </section>
 
-        <fieldset>
-          <legend className={LABEL}>性別（成長曲線が男女で違うため）</legend>
-          <div className="grid grid-cols-2 gap-2">
-            {(
-              [
-                ["male", "男の子"],
-                ["female", "女の子"],
-              ] as const
-            ).map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={sex === value}
-                onClick={() => setSex(value)}
-                className={`h-12 rounded-full border-2 text-base ${sex === value ? "border-teal bg-teal font-bold text-white" : "border-line bg-white text-ink"}`}
-              >
-                {label}
+      {/* 知らせは、長い画面のどこにいても見えるよう、下のメニューのすぐ上に固定する */}
+      {(notice || lastRemoved || saveError) && (
+        <>
+        {/* 知らせに隠れたボタンも、下まで動かせば押せるようにする余白 */}
+        <div aria-hidden className="h-56" />
+        <div className="fixed inset-x-0 z-20 mx-auto max-w-md space-y-2 px-4" style={{ bottom: "calc(5rem + env(safe-area-inset-bottom))" }}>
+          {saveError && (
+            <p role="alert" className="rounded-2xl border-2 border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+              {saveError}
+            </p>
+          )}
+          {notice && (
+            <div role="status" className={`flex items-center justify-between gap-2 px-4 py-2 text-sm ${NOTE_OK}`}>
+              <span>{notice}</span>
+              <CloseButton onClick={() => setNotice(null)} />
+            </div>
+          )}
+          {lastRemoved && (
+            <div role="status" data-testid="removed" className={`flex items-center gap-1 px-4 py-2 text-sm ${NOTE_OK}`}>
+              <span className="flex-1">
+                {lastRemoved.child.name}（{lastRemoved.child.birth} 生まれ）を削除しました
+              </span>
+              <button type="button" onClick={() => undo(lastRemoved)} className="min-h-11 shrink-0 rounded-full border-2 border-[#c3dbbf] bg-white px-4 font-bold">
+                元に戻す
               </button>
-            ))}
-          </div>
-        </fieldset>
-
-        <DateField
-          id="child-birth"
-          label="生年月日"
-          value={birth}
-          max={today}
-          onChange={(v, bad) => {
-            setBirth(v);
-            setBirthIncomplete(bad);
-          }}
-        />
-
-        <ColorPicker legend="色（グラフの線やマークの色）" value={color} onChange={setPickedColor} usedBy={usedColors(data.children)} />
-
-        {problems.length > 0 && (
-          <ul className="space-y-1 text-sm text-red-600">
-            {problems.map((p) => (
-              <li key={p}>{p}</li>
-            ))}
-          </ul>
-        )}
-        {saveError && <p className="text-sm text-red-600">{saveError}</p>}
-
-        <button type="submit" disabled={!ready} className={BTN_PRIMARY}>
-          登録する
-        </button>
-      </form>
+            </div>
+          )}
+        </div>
+        </>
+      )}
     </div>
+  );
+}
+
+function CloseButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" aria-label="知らせを閉じる" onClick={onClick} className="h-11 w-11 shrink-0 text-lg">
+      ×
+    </button>
   );
 }

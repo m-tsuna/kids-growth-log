@@ -24,7 +24,8 @@ export function isValidYmd(s: string): boolean {
   return parseYmd(s) !== null;
 }
 
-function daysInMonth(y: number, m: number): number {
+/** その月の日数 */
+export function daysInMonth(y: number, m: number): number {
   // Date.UTC の月は 0 始まり。翌月の0日＝その月の最後の日
   return new Date(Date.UTC(y, m, 0)).getUTCDate();
 }
