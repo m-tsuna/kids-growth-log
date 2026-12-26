@@ -14,20 +14,26 @@ import { faceOf } from "@/lib/faces";
 import { CARD, NOTE_OK, NOTE_WARN } from "@/components/ui";
 import { ageInMonths, daysBetween, formatAge, formatInterval } from "@/lib/age";
 import { bandPosition, percentilesAt } from "@/lib/growth";
-import { setData } from "@/lib/storage";
-import { MEASURES, MEASURE_LABEL, formatValue, type GrowthRecord, type MeasureKey } from "@/lib/types";
+import { canUndo, forgetChange, newestFirst, recallChange, undoChange, type RecordChange } from "@/lib/records";
+import { getData, setData } from "@/lib/storage";
+import { MEASURES, MEASURE_LABEL, formatValue, type MeasureKey } from "@/lib/types";
+import { RecordList } from "./record-list";
 
 /** 書き出しから何日たったら目立たせるか */
 const EXPORT_WARN_DAYS = 30;
+/** 知らせの中の「取り消す」「元に戻す」 */
+const UNDO = "min-h-11 shrink-0 rounded-full border-2 border-[#c3dbbf] bg-white px-4 font-bold";
 /** 切り替えのボタンの文字（5つ並べるので「足のサイズ」は短く） */
 const tabName = (k: MeasureKey) => (k === "foot" ? "足" : MEASURE_LABEL[k].name);
 
 export function HomeView() {
   const router = useRouter();
   const params = useSearchParams();
-  const { data } = useAppData();
+  const { data, saveError } = useAppData();
   const today = useToday();
   const [picked, setPicked] = useState<{ key: MeasureKey; at: string } | null>(null);
+  /** 「元に戻す」ができなかった操作の印 */
+  const [cannotUndo, setCannotUndo] = useState<string | null>(null);
 
   // 子どもが1人もいなければ、登録の画面へ案内する
   const noChild = data.children.length === 0;
@@ -45,7 +51,8 @@ export function HomeView() {
   // 見せる項目：押して選んだもの。ただし保存した直後は、いま入れた項目（URL の show）の点が見えるようにする
   const show = saved ? (params.get("show") ?? "") : "";
   const entered = MEASURES.filter((k) => show.split(".").includes(k));
-  const at = saved ? (params.get("at") ?? "") : ""; // 保存するたびに変わる印。同じ日を入れ直したときも「保存した直後」と分かる
+  const deleted = !saved && params.get("deleted") === "1";
+  const at = saved || deleted ? (params.get("at") ?? "") : ""; // 保存するたびに変わる印。同じ日を入れ直したときも「保存した直後」と分かる
   const keepPicked = picked !== null && (entered.length === 0 || picked.at === at || entered.includes(picked.key));
   const measure: MeasureKey = keepPicked ? picked.key : (entered[0] ?? "height");
   const unit = MEASURE_LABEL[measure].unit;
@@ -70,9 +77,18 @@ export function HomeView() {
     setPicked({ key: measure, at: "" });
     router.replace(`/?child=${id}`, { scroll: false });
   }
-  function undo(record: GrowthRecord) {
+  // 最後の操作で、そのあと記録が変わっていないときだけ「取り消す」「元に戻す」を出す（読み直したあとは出さない）
+  const recalled = at === "" ? null : recallChange(at);
+  const change = recalled && canUndo(data, recalled) ? recalled : null;
+  function undo(target: RecordChange) {
+    const next = undoChange(getData(), target);
+    if (!next) {
+      setCannotUndo(at);
+      return;
+    }
+    if (!setData(next)) return;
+    forgetChange();
     setPicked({ key: measure, at: "" });
-    setData({ ...data, records: data.records.filter((r) => r.id !== record.id) });
     router.replace(`/?child=${child.id}`, { scroll: false });
   }
 
@@ -98,15 +114,25 @@ export function HomeView() {
         </Link>
       </div>
 
-      {saved && (
-        <div role="status" className={`flex items-center justify-between gap-2 px-4 py-3 text-sm ${NOTE_OK}`}>
-          <span>✓ {saved.date} の記録を保存しました</span>
-          {params.get("new") === "1" && (
-            <button onClick={() => undo(saved)} className="min-h-11 shrink-0 rounded-full border-2 border-[#c3dbbf] bg-white px-4 font-bold">
-              取り消す
-            </button>
-          )}
+      {(saved || (deleted && change?.before)) && (
+        <div role="status" className={`px-4 py-3 text-sm ${NOTE_OK}`}>
+          <div className="flex items-center justify-between gap-2">
+            <span>
+              ✓ {saved ? `${saved.date} の記録を${params.get("edited") === "1" ? "直しました" : "保存しました"}` : `${change!.before!.date} の記録を削除しました`}
+            </span>
+            {change && (
+              <button onClick={() => undo(change)} className={UNDO}>
+                {change.before === null ? "取り消す" : "元に戻す"}
+              </button>
+            )}
+          </div>
+          {change?.before && cannotUndo === at && <p className="mt-2 font-bold text-red-700">{change.before.date} に別の記録があるため戻せません → 一覧からその日の記録を直してください</p>}
         </div>
+      )}
+      {saveError && (
+        <p role="alert" className="text-sm text-red-600">
+          {saveError}
+        </p>
       )}
 
       {/* 項目の切り替え */}
@@ -173,6 +199,9 @@ export function HomeView() {
       </Link>
 
       <ExportReminder lastExportAt={data.lastExportAt} today={today} hasRecords={data.records.length > 0} />
+
+      {/* 開くときに今の項目を覚える（日付だけ直した・消したあとも、同じ項目のグラフに戻るように） */}
+      <RecordList key={child.id} child={child} records={newestFirst(data.records, child.id)} onOpen={() => setPicked({ key: measure, at })} />
     </div>
   );
 }
