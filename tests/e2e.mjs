@@ -716,6 +716,21 @@ try {
   await page.click('nav a[href="/record"]');
   await page.waitForSelector("#record-height", { visible: true });
   const chosenRecord = await page.$eval("form [aria-pressed=true]", (e) => e.innerText.trim());
+  // 入れている途中で「最後に見ていた子」が変わっても（別のタブなど）、選んだ子は入れ替わらない
+  await page.type("#record-height", "5");
+  await page.evaluate(() => localStorage.setItem("kids-growth-log:last-child", "old"));
+  await page.type("#record-height", "0");
+  const midway = await page.$eval("form [aria-pressed=true]", (e) => e.innerText.trim());
+  // ホームで別の子に切り替えてから記録の画面に戻ると、切り替えた子になる
+  await page.click('nav a[href="/"]');
+  await page.waitForSelector("[data-testid=latest]", { visible: true });
+  await clickByText("テスト大");
+  await sleep(300);
+  await page.click('nav a[href="/record"]');
+  await page.waitForSelector("#record-height", { visible: true });
+  await sleep(200);
+  const switched = await page.$eval("form [aria-pressed=true]", (e) => e.innerText.trim());
+  check("T24c", "入力の途中で子が入れ替わらない。ホームで切り替えたら、記録の画面も切り替わる", midway === "テスト小" && switched === "テスト大", JSON.stringify([midway, switched]));
   check("T24b", "開き直しても最後に見ていた子が出て、記録の画面も同じ子。1歳までの子に期間のボタンは出ない", noRange && chosen === "テスト小" && chosenRecord === "テスト小", JSON.stringify([noRange, chosen, chosenRecord]));
   await page.evaluate((d) => localStorage.setItem("kids-growth-log:v1", d), keep22);
   await go("/backup");

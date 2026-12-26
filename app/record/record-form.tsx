@@ -103,6 +103,8 @@ function RecordFormBody() {
 
   const edit = (fn: () => void) => {
     fn();
+    // 入れ始めたら、いま選ばれている子に固定する（別のタブでほかの子を見ても、途中で入れ替わらないように）
+    setChildId((now) => now ?? child.id);
     setConfirming(false);
   };
 
