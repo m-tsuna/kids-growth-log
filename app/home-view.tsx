@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { childColor, useAppData } from "@/components/use-app-data";
-import { ShareFailedNote, useExport } from "@/components/use-export";
+import { ShareFailedNote, isExported, useExport } from "@/components/use-export";
 import { useToday } from "@/components/use-page-state";
 import { GrowthChart, type ChartPoint } from "@/components/growth-chart";
 import { ChildFace } from "@/components/child-face";
@@ -128,8 +128,7 @@ export function HomeView() {
             )}
           </div>
           {change?.before && cannotUndo === at && <p className="mt-2 font-bold text-red-700">{change.before.date} に別の記録があるため戻せません → 一覧からその日の記録を直してください</p>}
-          {/* 記録が変わるたびに作り直す（前に書き出した「✓」が、次の保存のあとに残らないように） */}
-          <ExportPrompt key={at} />
+          <ExportPrompt exported={isExported(data)} />
         </div>
       )}
       {saveError && (
@@ -215,9 +214,8 @@ function signed(n: number, digits: number): string {
 }
 
 /** 記録を変えた直後に、書き出しを勧める（F-16）。勧めるだけで、押さなくてもよい */
-function ExportPrompt() {
-  const [exported, setExported] = useState(false);
-  const { exportCsv, download, shareFailed } = useExport(() => setExported(true));
+function ExportPrompt({ exported }: { exported: boolean }) {
+  const { exportCsv, download, shareFailed } = useExport();
   return (
     <div className="mt-2 space-y-2 border-t-2 border-[#c3dbbf] pt-2" data-testid="export-prompt">
       {exported ? (
@@ -230,7 +228,7 @@ function ExportPrompt() {
           </button>
         </div>
       )}
-      {shareFailed && <ShareFailedNote onDownload={download} />}
+      {shareFailed && !exported && <ShareFailedNote onDownload={download} />}
     </div>
   );
 }

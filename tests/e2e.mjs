@@ -652,7 +652,27 @@ try {
   await clickByText("書き出す");
   await sleep(500);
   const exportedNow = [await prompt(), (await stored()).lastExportAt, await page.evaluate(() => window.__shared.at(-1)?.text ?? "")];
-  await clickByText("テスト三郎の記録をつける");
+  // 書き出したあとに子どもの情報が変わったら、戻ったときにまた勧める
+  await page.click('a[href="/children"]');
+  await page.waitForSelector("[data-testid=child-item]", { visible: true });
+  await clickByText("直す");
+  await page.waitForSelector("#edit-name", { visible: true });
+  await page.type("#edit-name", "2");
+  await clickByText("直した内容を保存する");
+  await sleep(300);
+  await page.goBack();
+  await home();
+  const changed23 = await prompt();
+  // バックアップの画面で書き出してから戻ったら、もう勧めない
+  await page.click('nav a[href="/backup"]');
+  await page.waitForSelector("[data-testid=last-export]", { visible: true });
+  await page.evaluate(() => [...document.querySelectorAll("button")].find((b) => b.offsetParent && b.innerText.trim() === "書き出す").click());
+  await sleep(500);
+  await page.goBack();
+  await home();
+  const fromBackup = await prompt();
+  check("T23b", "書き出したあとに中身が変わればまた勧め、バックアップの画面で書き出せば勧めない", changed23.includes("書き出しておきますか？") && fromBackup.includes("書き出しました"), JSON.stringify([changed23, fromBackup]));
+  await page.evaluate(() => [...document.querySelectorAll('a[href^="/record?child="]')].find((a) => a.offsetParent).click());
   await saveHeight("2025-09-01", "79");
   const again23 = await prompt();
   check(
