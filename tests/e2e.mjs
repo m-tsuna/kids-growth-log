@@ -510,6 +510,84 @@ try {
   await go("/backup");
   await page.waitForSelector("[data-testid=import-input]");
 
+  // T22 一覧から直す・消す・元に戻す。終わったら元のデータに戻す
+  const keep22 = await page.evaluate(() => {
+    const before = localStorage.getItem("kids-growth-log:v1");
+    const s = JSON.parse(before);
+    s.children = [{ id: "t22", name: "テスト三郎", sex: "male", birth: "2024-04-01" }];
+    s.records = [1, 2, 3, 4, 5, 6].map((m) => ({ id: `r${m}`, childId: "t22", date: `2025-0${m}-01`, height: 70 + m, weight: 9 }));
+    localStorage.setItem("kids-growth-log:v1", JSON.stringify(s));
+    return before;
+  });
+  const rows = () => page.$$eval("[data-testid=record-list] li", (e) => e.map((x) => x.innerText.replace(/\s+/g, " ")));
+  const rec = async (id) => (await stored()).records.find((r) => r.id === id);
+  const openRow = async (day) => {
+    await page.evaluate((d) => [...document.querySelectorAll("[data-testid=record-list] a")].find((a) => a.innerText.includes(d)).click(), day);
+    await page.waitForSelector("#edit-date-y", { visible: true });
+  };
+  const retype = async (id, v) => {
+    await page.$eval(id, (el) => el.select());
+    await page.keyboard.press("Backspace");
+    if (v) await page.type(id, v);
+  };
+  const home = async () => {
+    await page.waitForSelector("[data-testid=record-list]", { visible: true });
+    await sleep(400);
+  };
+  await go("/");
+  await home();
+  const five = await rows();
+  await clickByText("すべて見る（6件）");
+  const six = await rows();
+  check("T22a", "一覧は新しい順に5件、「すべて見る」で全部。日付と月齢が出る", five.length === 5 && six.length === 6 && five[0].includes("2025/06/01") && five[0].includes("1歳2か月") && five[0].includes("76.0"), five[0]);
+
+  await openRow("2025/03/01");
+  const untouched = await page.$eval("[data-testid=save]", (b) => b.disabled);
+  await page.select("#edit-date-m", "4"); // 4月1日には別の記録がある
+  const clash = (await page.$eval("[data-testid=save]", (b) => b.disabled)) && (await bodyText()).includes("この日の記録がもう1件あります");
+  await page.select("#edit-date-m", "3");
+  await retype("#edit-height", "73.5");
+  await retype("#edit-weight", "");
+  await clickByText("直した内容を保存する");
+  await home();
+  const e1 = await rec("r3");
+  const editedNote = (await bodyText()).includes("2025-03-01 の記録を直しました");
+  await clickByText("元に戻す");
+  await sleep(300);
+  const e2 = await rec("r3");
+  check("T22b", "直せる・空にした項目は消える・別の記録がある日には変えられない・元に戻せる", untouched && clash && editedNote && e1.height === 73.5 && e1.weight === undefined && e2.height === 73 && e2.weight === 9, JSON.stringify([untouched, clash, editedNote, e1, e2]));
+
+  await openRow("2025/06/01");
+  const leftOver = await page.$eval("#edit-height", (e) => e.value); // 前に直した記録の値が残っていないか
+  await clickByText("この記録を削除する…");
+  const stillThere = Boolean(await rec("r6"));
+  await clickByText("削除する");
+  await home();
+  const gone = (await rec("r6")) === undefined && (await bodyText()).includes("2025-06-01 の記録を削除しました");
+  await clickByText("元に戻す");
+  await sleep(300);
+  const back = await rec("r6");
+  check("T22c", "削除は確かめてから行い、元に戻せる", leftOver === "76" && stillThere && gone && back?.height === 76, JSON.stringify([leftOver, stillThere, gone, back]));
+
+  await clickByText("テスト三郎の記録をつける");
+  await page.waitForSelector("#record-height", { visible: true });
+  await setDate("#record-date", "2025-05-01");
+  await page.type("#record-height", "75.5");
+  await clickByText("保存する");
+  await clickByText("このまま保存");
+  await home();
+  const replaced = (await rec("r5")).height;
+  await clickByText("元に戻す");
+  await sleep(300);
+  await openRow("2025/05/01");
+  await page.click('nav a[href="/record"]'); // 直す画面から、下のメニューで新しく入れる画面へ
+  await page.waitForSelector("#record-height", { visible: true });
+  const fresh = await page.$eval("#record-height", (e) => e.value);
+  check("T22d", "同じ日の置き換えも元に戻せる・直す画面からメニューで新しい入力に移れる", replaced === 75.5 && (await rec("r5")).height === 75 && fresh === "", JSON.stringify([replaced, fresh]));
+  await page.evaluate((d) => localStorage.setItem("kids-growth-log:v1", d), keep22);
+  await go("/backup");
+  await page.waitForSelector("[data-testid=import-input]");
+
   // T10 形の違うファイルは読み込まず、今の記録は変わらない
   const memo = path.join(tmp, "memo.csv");
   fs.writeFileSync(memo, "これはただのメモです\n買い物：牛乳\n");
