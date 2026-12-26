@@ -12,7 +12,7 @@ import { checkChild, countBeforeBirth, removeChild, restoreChild } from "../../l
 import { defaultFace, faceOf } from "../../lib/faces.ts";
 import { colorKeyOf, firstUnusedColor, withResolvedColors } from "../../lib/colors.ts";
 import type { AppData } from "../../lib/types.ts";
-import { newestFirst, removeRecord, replaceRecord, restoreRecord, sameDayRecord } from "../../lib/records.ts";
+import { newestFirst, removeRecord, replaceRecord, sameDayRecord, undoChange } from "../../lib/records.ts";
 
 // ===== 月齢 =====
 test("月齢：生まれた日は0歳0か月0日", () => {
@@ -302,13 +302,16 @@ test("記録の直し・削除：元に戻せる。その日に別の記録が�
   const b = { id: "b", childId: "c", date: "2025-02-01", height: 71 };
   const data = { children: [child], records: [a, b], lastExportAt: null };
   assert.deepEqual(newestFirst(data.records, "c").map((r) => r.id), ["b", "a"]);
-  const edited = replaceRecord(data, { ...a, height: 72 });
-  assert.equal(edited.records[0].height, 72);
-  assert.deepEqual(restoreRecord(edited, a), data);
+  const a2 = { ...a, height: 72 };
+  const edited = replaceRecord(data, a2);
+  assert.deepEqual(undoChange(edited, { before: a, after: a2 }), data);
+  assert.equal(undoChange(replaceRecord(data, { ...a, height: 74, weight: 9.2 }), { before: a, after: a2 }), null); // 直したあと CSV の読み込みなどで変わった
   const removed = removeRecord(data, "a");
-  assert.deepEqual(restoreRecord(removed, a)?.records, [b, a]);
-  assert.equal(restoreRecord({ ...removed, records: [b, { ...a, id: "x" }] }, a), null); // 同じ日に別の記録
-  assert.equal(restoreRecord({ ...removed, children: [] }, a), null); // その子がもういない
+  assert.deepEqual(undoChange(removed, { before: a, after: null })?.records, [b, a]);
+  assert.equal(undoChange({ ...removed, records: [b, { ...a, id: "x" }] }, { before: a, after: null }), null); // 同じ日に別の記録
+  assert.equal(undoChange({ ...removed, children: [] }, { before: a, after: null }), null); // その子がもういない
+  assert.deepEqual(undoChange(data, { before: null, after: a }), removed); // 新しく入れた記録の取り消し
+  assert.equal(undoChange(edited, { before: null, after: a }), null); // 入れたあとに直した記録は、取り消しで消さない
   assert.equal(sameDayRecord(data.records, "c", "2025-01-01", "a"), undefined);
   assert.equal(sameDayRecord(data.records, "c", "2025-02-01", "a")?.id, "b");
 });

@@ -555,7 +555,11 @@ try {
   await clickByText("元に戻す");
   await sleep(300);
   const e2 = await rec("r3");
-  check("T22b", "直せる・空にした項目は消える・別の記録がある日には変えられない・元に戻せる", untouched && clash && editedNote && e1.height === 73.5 && e1.weight === undefined && e2.height === 73 && e2.weight === 9, JSON.stringify([untouched, clash, editedNote, e1, e2]));
+  await openRow("2025/03/01"); // 元に戻したあとに開くと、元の値が出る
+  const reopened = await page.$eval("#edit-height", (e) => e.value);
+  await clickByText("直さずに戻る");
+  await home();
+  check("T22b", "直せる・空にした項目は消える・別の記録がある日には変えられない・元に戻せる（開き直すと元の値）", reopened === "73" && untouched && clash && editedNote && e1.height === 73.5 && e1.weight === undefined && e2.height === 73 && e2.weight === 9, JSON.stringify([untouched, clash, editedNote, e1, e2, reopened]));
 
   await openRow("2025/06/01");
   const leftOver = await page.$eval("#edit-height", (e) => e.value); // 前に直した記録の値が残っていないか
@@ -584,6 +588,24 @@ try {
   await page.waitForSelector("#record-height", { visible: true });
   const fresh = await page.$eval("#record-height", (e) => e.value);
   check("T22d", "同じ日の置き換えも元に戻せる・直す画面からメニューで新しい入力に移れる", replaced === 75.5 && (await rec("r5")).height === 75 && fresh === "", JSON.stringify([replaced, fresh]));
+
+  // 新しく入れる → 一覧から直す → 2回戻る：直した記録を消してしまう「取り消す」は出ない
+  await page.type("#record-height", "77");
+  await clickByText("保存する");
+  await home();
+  const canCancel = (await bodyText()).includes("取り消す");
+  await page.evaluate(() => document.querySelector("[data-testid=record-list] a").click());
+  await page.waitForSelector("#edit-weight", { visible: true });
+  await page.type("#edit-weight", "9.8");
+  await clickByText("直した内容を保存する");
+  await home();
+  await page.goBack();
+  await sleep(400);
+  await page.goBack();
+  await home();
+  const backUrl = new URL(page.url()).search;
+  const noCancel = !(await bodyText()).includes("取り消す");
+  check("T22e", "入れたあとに直した記録は、前の画面に戻っても「取り消す」で消えない", canCancel && noCancel && backUrl.includes("saved=") && !backUrl.includes("edited"), JSON.stringify([canCancel, noCancel]));
   await page.evaluate((d) => localStorage.setItem("kids-growth-log:v1", d), keep22);
   await go("/backup");
   await page.waitForSelector("[data-testid=import-input]");

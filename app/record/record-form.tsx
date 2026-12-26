@@ -15,7 +15,7 @@ import { ChildFace } from "@/components/child-face";
 import { faceOf } from "@/lib/faces";
 import { BTN_SECONDARY, CARD, LABEL } from "@/components/ui";
 import { formatAge, isValidYmd } from "@/lib/age";
-import { rememberBefore, sameDayRecord } from "@/lib/records";
+import { rememberChange, sameDayRecord } from "@/lib/records";
 import { checkRecord } from "@/lib/validate";
 import { newId, setData } from "@/lib/storage";
 import { MEASURES, MEASURE_LABEL, formatValue, type GrowthRecord, type MeasureKey } from "@/lib/types";
@@ -30,7 +30,8 @@ export function RecordForm() {
   if (editId === null) return <RecordFormBody key={leaveCount} />;
 
   const record = data.records.find((r) => r.id === editId);
-  if (record) return <EditForm key={`${leaveCount}/${editId}`} record={record} />;
+  // 記録の中身も key に入れる（「元に戻す」や CSV の読み込みで変わったあと、古い値が欄に残らないように）
+  if (record) return <EditForm key={`${leaveCount}/${JSON.stringify(record)}`} record={record} />;
   return (
     <div className={`space-y-4 ${CARD}`}>
       <p>この記録は、もうありません。</p>
@@ -90,8 +91,8 @@ function RecordFormBody() {
     const records = sameDay ? data.records.map((r) => (r.id === sameDay.id ? record : r)) : [...data.records, record];
     if (setData({ ...data, records })) {
       const at = newId();
-      if (sameDay) rememberBefore(at, sameDay); // 置き換えたときは「元に戻す」で前の値に戻せるように
-      router.push(`/?child=${child.id}&saved=${record.id}&show=${MEASURES.filter((k) => result.values[k] !== undefined).join(".")}&at=${at}${sameDay ? "" : "&new=1"}`);
+      rememberChange(at, { before: sameDay ?? null, after: record });
+      router.push(`/?child=${child.id}&saved=${record.id}&show=${MEASURES.filter((k) => result.values[k] !== undefined).join(".")}&at=${at}`);
     }
   }
 

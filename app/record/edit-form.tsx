@@ -15,7 +15,7 @@ import { DateField } from "@/components/date-field";
 import { BTN_SECONDARY, CARD, NOTE_WARN } from "@/components/ui";
 import { formatAge, isValidYmd } from "@/lib/age";
 import { faceOf } from "@/lib/faces";
-import { rememberBefore, removeRecord, replaceRecord, sameDayRecord } from "@/lib/records";
+import { rememberChange, removeRecord, replaceRecord, sameDayRecord } from "@/lib/records";
 import { getData, newId, setData } from "@/lib/storage";
 import { MEASURES, type GrowthRecord, type MeasureKey } from "@/lib/types";
 import { checkRecord } from "@/lib/validate";
@@ -54,9 +54,10 @@ export function EditForm({ record }: { record: GrowthRecord }) {
       setConfirming(true);
       return;
     }
-    if (!setData(replaceRecord(getData(), { id: record.id, childId: record.childId, date, ...result.values }))) return;
+    const after: GrowthRecord = { id: record.id, childId: record.childId, date, ...result.values };
+    if (!setData(replaceRecord(getData(), after))) return;
     const at = newId();
-    rememberBefore(at, record);
+    rememberChange(at, { before: record, after });
     // 直した項目のグラフを見せる（消した項目には点が無いので外す）
     const show = changed.filter((k: MeasureKey) => result.values[k] !== undefined).join(".");
     router.push(`/?child=${child.id}&saved=${record.id}&show=${show}&at=${at}&edited=1`);
@@ -65,7 +66,7 @@ export function EditForm({ record }: { record: GrowthRecord }) {
   function remove() {
     if (!setData(removeRecord(getData(), record.id))) return;
     const at = newId();
-    rememberBefore(at, record);
+    rememberChange(at, { before: record, after: null });
     router.push(`/?child=${child.id}&deleted=1&at=${at}`);
   }
 

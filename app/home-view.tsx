@@ -14,9 +14,9 @@ import { faceOf } from "@/lib/faces";
 import { CARD, NOTE_OK, NOTE_WARN } from "@/components/ui";
 import { ageInMonths, daysBetween, formatAge, formatInterval } from "@/lib/age";
 import { bandPosition, percentilesAt } from "@/lib/growth";
-import { forgetBefore, newestFirst, recallBefore, removeRecord, restoreRecord } from "@/lib/records";
+import { canUndo, forgetChange, newestFirst, recallChange, undoChange, type RecordChange } from "@/lib/records";
 import { getData, setData } from "@/lib/storage";
-import { MEASURES, MEASURE_LABEL, formatValue, type GrowthRecord, type MeasureKey } from "@/lib/types";
+import { MEASURES, MEASURE_LABEL, formatValue, type MeasureKey } from "@/lib/types";
 import { RecordList } from "./record-list";
 
 /** 書き出しから何日たったら目立たせるか */
@@ -33,7 +33,7 @@ export function HomeView() {
   const today = useToday();
   const [picked, setPicked] = useState<{ key: MeasureKey; at: string } | null>(null);
   /** 「元に戻す」ができなかった操作の印 */
-  const [cannotRestore, setCannotRestore] = useState<string | null>(null);
+  const [cannotUndo, setCannotUndo] = useState<string | null>(null);
 
   // 子どもが1人もいなければ、登録の画面へ案内する
   const noChild = data.children.length === 0;
@@ -77,21 +77,17 @@ export function HomeView() {
     setPicked({ key: measure, at: "" });
     router.replace(`/?child=${id}`, { scroll: false });
   }
-  function undo(record: GrowthRecord) {
-    setPicked({ key: measure, at: "" });
-    setData(removeRecord(getData(), record.id));
-    router.replace(`/?child=${child.id}`, { scroll: false });
-  }
-  // 直した・消した・置き換えた直後なら、その前の記録に戻せる（読み直したあとは戻せない）
-  const before = at === "" ? null : recallBefore(at);
-  function restore(record: GrowthRecord) {
-    const next = restoreRecord(getData(), record);
+  // 最後の操作で、そのあと記録が変わっていないときだけ「取り消す」「元に戻す」を出す（読み直したあとは出さない）
+  const recalled = at === "" ? null : recallChange(at);
+  const change = recalled && canUndo(data, recalled) ? recalled : null;
+  function undo(target: RecordChange) {
+    const next = undoChange(getData(), target);
     if (!next) {
-      setCannotRestore(at);
+      setCannotUndo(at);
       return;
     }
     if (!setData(next)) return;
-    forgetBefore();
+    forgetChange();
     setPicked({ key: measure, at: "" });
     router.replace(`/?child=${child.id}`, { scroll: false });
   }
@@ -118,25 +114,19 @@ export function HomeView() {
         </Link>
       </div>
 
-      {(saved || (deleted && before)) && (
+      {(saved || (deleted && change?.before)) && (
         <div role="status" className={`px-4 py-3 text-sm ${NOTE_OK}`}>
           <div className="flex items-center justify-between gap-2">
             <span>
-              ✓ {saved ? `${saved.date} の記録を${params.get("edited") === "1" ? "直しました" : "保存しました"}` : `${before!.date} の記録を削除しました`}
+              ✓ {saved ? `${saved.date} の記録を${params.get("edited") === "1" ? "直しました" : "保存しました"}` : `${change!.before!.date} の記録を削除しました`}
             </span>
-            {saved && params.get("new") === "1" ? (
-              <button onClick={() => undo(saved)} className={UNDO}>
-                取り消す
+            {change && (
+              <button onClick={() => undo(change)} className={UNDO}>
+                {change.before === null ? "取り消す" : "元に戻す"}
               </button>
-            ) : (
-              before && (
-                <button onClick={() => restore(before)} className={UNDO}>
-                  元に戻す
-                </button>
-              )
             )}
           </div>
-          {before && cannotRestore === at && <p className="mt-2 font-bold text-red-700">{before.date} に別の記録があるため戻せません → 一覧からその日の記録を直してください</p>}
+          {change?.before && cannotUndo === at && <p className="mt-2 font-bold text-red-700">{change.before.date} に別の記録があるため戻せません → 一覧からその日の記録を直してください</p>}
         </div>
       )}
       {saveError && (
