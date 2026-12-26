@@ -7,7 +7,7 @@ import { ageInMonths, ageParts, formatAge, formatInterval, isValidYmd, todayYmd 
 import { checkRecord } from "../../lib/validate.ts";
 import { mergeRows, parseCsv, toCsv } from "../../lib/csv.ts";
 import { sanitize } from "../../lib/storage.ts";
-import { bandPosition, bandRows, percentilesAt } from "../../lib/growth.ts";
+import { bandPosition, bandRows, fullRange, percentilesAt, rangeOptions } from "../../lib/growth.ts";
 import { checkChild, countBeforeBirth, removeChild, restoreChild } from "../../lib/children.ts";
 import { defaultFace, faceOf } from "../../lib/faces.ts";
 import { colorKeyOf, firstUnusedColor, withResolvedColors } from "../../lib/colors.ts";
@@ -314,4 +314,12 @@ test("記録の直し・削除：元に戻せる。その日に別の記録が�
   assert.equal(undoChange(edited, { before: null, after: a }), null); // 入れたあとに直した記録は、取り消しで消さない
   assert.equal(sameDayRecord(data.records, "c", "2025-01-01", "a"), undefined);
   assert.equal(sameDayRecord(data.records, "c", "2025-02-01", "a")?.id, "b");
+});
+
+test("グラフの期間：1歳までの子には選択肢を出さない。全部より短いものだけ", () => {
+  assert.deepEqual([10, 12, 13, 24, 25, 37, 80].map(fullRange), [12, 12, 24, 24, 36, 48, 84]);
+  assert.deepEqual(rangeOptions(12), []);
+  assert.deepEqual(rangeOptions(24), [12]);
+  assert.deepEqual(rangeOptions(36), [12]);
+  assert.deepEqual(rangeOptions(48), [12, 36]);
 });

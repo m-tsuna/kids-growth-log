@@ -8,7 +8,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { childColor, useAppData } from "@/components/use-app-data";
+import { childColor, useAppData, useLastChildId } from "@/components/use-app-data";
 import { useLeaveCount, useToday } from "@/components/use-page-state";
 import { DateField } from "@/components/date-field";
 import { ChildFace } from "@/components/child-face";
@@ -49,9 +49,11 @@ function RecordFormBody() {
   const today = useToday();
 
   const fromUrl = data.children.find((c) => c.id === params.get("child"))?.id;
-  // 手で選んだ子 → 押したリンク（URL）の子 → 1人目 の順。URL の子は state に写さず、開くたびに見る（前に開いた子のまま残らないように）
+  const lastId = useLastChildId();
+  const lastChild = data.children.find((c) => c.id === lastId)?.id;
+  // 手で選んだ子 → 押したリンク（URL）の子 → ホームで最後に見ていた子 → 1人目 の順。URL の子は state に写さず、開くたびに見る（前に開いた子のまま残らないように）
   const [pickedChildId, setChildId] = useState<string | null>(null);
-  const childId = pickedChildId ?? fromUrl ?? data.children[0]?.id ?? "";
+  const childId = pickedChildId ?? fromUrl ?? lastChild ?? data.children[0]?.id ?? "";
   // 選んでいなければ今日
   const [pickedDate, setDate] = useState<string | null>(null);
   const date = pickedDate ?? today;
@@ -101,6 +103,8 @@ function RecordFormBody() {
 
   const edit = (fn: () => void) => {
     fn();
+    // 入れ始めたら、いま選ばれている子に固定する（別のタブでほかの子を見ても、途中で入れ替わらないように）
+    setChildId((now) => now ?? child.id);
     setConfirming(false);
   };
 
