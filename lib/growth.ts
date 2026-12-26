@@ -40,9 +40,3 @@ export function bandRows(measure: MeasureKey, sex: Sex, maxMonths: number): read
   const next = rows.find((r) => r[0] > maxMonths);
   return next ? [...inside, next] : inside;
 }
-
-/** グラフの横の軸の一番長い月齢（身長の表の終わり＝6歳すぎ）。頭囲の帯は途中で終わるが、記録の点はその先も描く */
-export function maxChartMonths(sex: Sex): number {
-  const rows = GROWTH_DATA.height[sex];
-  return Math.floor(rows[rows.length - 1][0]);
-}

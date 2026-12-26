@@ -7,7 +7,7 @@ import { ageInMonths, ageParts, formatAge, formatInterval, isValidYmd, todayYmd 
 import { checkRecord } from "../../lib/validate.ts";
 import { mergeRows, parseCsv, toCsv } from "../../lib/csv.ts";
 import { sanitize } from "../../lib/storage.ts";
-import { bandPosition, bandRows, maxChartMonths, percentilesAt } from "../../lib/growth.ts";
+import { bandPosition, bandRows, percentilesAt } from "../../lib/growth.ts";
 import { checkChild, countBeforeBirth, removeChild, restoreChild } from "../../lib/children.ts";
 import { defaultFace, faceOf } from "../../lib/faces.ts";
 import { colorKeyOf, firstUnusedColor, withResolvedColors } from "../../lib/colors.ts";
@@ -277,7 +277,6 @@ test("成長曲線：胸囲は平成22年の表、足のサイズは帯なし", 
   assert.equal(bandPosition("foot", "male", 12, 13), null);
   assert.deepEqual(bandRows("foot", "male", 36), []);
   assert.equal(percentilesAt("head", "male", 40), null); // 頭囲の帯は途中まで
-  assert.equal(maxChartMonths("male"), 75);
 });
 
 test("確かめ：頭囲・胸囲・足だけでも保存でき、打ち忘れに候補を出す", () => {

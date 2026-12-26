@@ -484,6 +484,32 @@ try {
   await go("/backup");
   await page.waitForSelector("[data-testid=import-input]");
 
+  // 6歳3か月を過ぎた子の記録も、グラフの枠の中に点が出る
+  const keep = await page.evaluate(() => {
+    const before = localStorage.getItem("kids-growth-log:v1");
+    const s = JSON.parse(before);
+    s.children.push({ id: "big", name: "テスト大", sex: "male", birth: "2018-01-01" });
+    s.records.push({ id: "bigfoot", childId: "big", date: "2025-09-01", foot: 19, height: 125 });
+    localStorage.setItem("kids-growth-log:v1", JSON.stringify(s));
+    return before;
+  });
+  await go("/?child=big");
+  await page.waitForSelector("[data-testid=latest]");
+  const inFrame = [];
+  for (const t of ["足", "身長"]) {
+    await clickByText(t);
+    await sleep(400);
+    inFrame.push(await page.evaluate(() => {
+      const c = document.querySelector('circle[data-record="bigfoot"]')?.getBoundingClientRect();
+      const g = document.querySelector("[data-testid=growth-chart] .recharts-cartesian-grid").getBoundingClientRect();
+      return Boolean(c) && c.right <= g.right + 8 && c.left >= g.left - 8;
+    }));
+  }
+  check("T21c", "7歳の子の記録もグラフの枠の中に出る", inFrame.every(Boolean) && (await bodyText()).includes("6歳3か月ごろまで"), JSON.stringify(inFrame));
+  await page.evaluate((d) => localStorage.setItem("kids-growth-log:v1", d), keep);
+  await go("/backup");
+  await page.waitForSelector("[data-testid=import-input]");
+
   // T10 形の違うファイルは読み込まず、今の記録は変わらない
   const memo = path.join(tmp, "memo.csv");
   fs.writeFileSync(memo, "これはただのメモです\n買い物：牛乳\n");

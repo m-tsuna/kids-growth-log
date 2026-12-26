@@ -13,7 +13,7 @@ import { ChildFace } from "@/components/child-face";
 import { faceOf } from "@/lib/faces";
 import { CARD, NOTE_OK, NOTE_WARN } from "@/components/ui";
 import { ageInMonths, daysBetween, formatAge, formatInterval } from "@/lib/age";
-import { bandPosition, maxChartMonths, percentilesAt } from "@/lib/growth";
+import { bandPosition, percentilesAt } from "@/lib/growth";
 import { setData } from "@/lib/storage";
 import { MEASURES, MEASURE_LABEL, formatValue, type GrowthRecord, type MeasureKey } from "@/lib/types";
 
@@ -61,9 +61,9 @@ export function HomeView() {
     return m === null ? [] : [{ m, v: r[measure]!, id: r.id }];
   });
 
-  // 横の軸：今の月齢（と記録）が入る長さ。1歳まで・2歳まで・それより先は1歳ごと（表は6歳まで）
+  // 横の軸：今の月齢（と記録）が入る長さ。1歳まで・2歳まで・それより先は1歳ごと。帯は表の終わり（6歳すぎ）で切れるが、記録の点はその先も描く
   const nowMonths = Math.max(ageInMonths(child.birth, today) ?? 0, ...points.map((p) => p.m));
-  const maxMonths = Math.min(nowMonths <= 12 ? 12 : nowMonths <= 24 ? 24 : Math.ceil((nowMonths + 1) / 12) * 12, maxChartMonths(child.sex));
+  const maxMonths = nowMonths <= 12 ? 12 : nowMonths <= 24 ? 24 : Math.ceil((nowMonths + 1) / 12) * 12;
 
   // 子どもを切り替えても・取り消しても、見ている項目は変えない（URL から保存の印が消えるので、ここで引き継ぐ）
   function selectChild(id: string) {
@@ -160,7 +160,7 @@ export function HomeView() {
             <>
               砂色の帯は、同じ月齢の{child.sex === "male" ? "男の子" : "女の子"}の94%が入る範囲{measure !== "chest" && "（母子手帳の帯と同じ）"}。点線が真ん中です。
               {measure === "chest" && "胸囲の帯は平成22年の調査です（新しい調査では測っていないため）。"}
-              {measure === "head" && percentilesAt("head", child.sex, maxMonths) === null && "頭囲の帯は、調査のある2歳9か月ごろまでです。"}
+              {percentilesAt(measure, child.sex, maxMonths) === null && `帯は、調査のある${measure === "head" ? "2歳9か月" : "6歳3か月"}ごろまでです。`}
             </>
           )}
           <br />
