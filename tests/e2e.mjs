@@ -320,8 +320,17 @@ try {
     const r = e.getBoundingClientRect();
     return r.top >= 0 && r.bottom <= window.innerHeight;
   });
+  await page.type("#child-name", "入れかけ");
   await openFirst();
   await page.click("[data-testid=child-item] button[aria-expanded]");
+  const draft = await page.$eval("#child-name", (e) => e.value);
+  // 一番下まで動かすと、登録のボタンが知らせに隠れない
+  const covered = await page.evaluate(() => {
+    window.scrollTo(0, document.documentElement.scrollHeight);
+    const b = [...document.querySelectorAll("button")].find((x) => x.innerText.trim() === "登録する").getBoundingClientRect();
+    return b.bottom > document.querySelector("[data-testid=removed]").getBoundingClientRect().top;
+  });
+  check("T18c", "「直す」を開け閉めしても入れかけの登録が残り、知らせが登録ボタンに重ならない", draft === "入れかけ" && !covered);
   check("T18b", "記録より後の生年月日は一言聞く・CSV の注意が出る・「元に戻す」が画面の中に見える", birthAsk.includes("前の記録が 3件") && notSaved && editNotice.includes("書き出し直してください") && visible, birthAsk.split("\n")[0]);
   await clickByText("元に戻す");
   await sleep(300);

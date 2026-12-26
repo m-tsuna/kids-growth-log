@@ -35,9 +35,13 @@ export function removeChild(data: AppData, id: string): { data: AppData; removed
   };
 }
 
-/** 削除した子と記録を、元の並び順に戻す */
-export function restoreChild(data: AppData, removed: RemovedChild): AppData {
+/**
+ * 削除した子と記録を、元の並び順に戻す。
+ * 同じ呼び名・生年月日の子がいるときは null（CSV で2人を見分けられず、記録が混ざるため）
+ */
+export function restoreChild(data: AppData, removed: RemovedChild): AppData | null {
   if (data.children.some((c) => c.id === removed.child.id)) return data; // もう戻っている
+  if (data.children.some((c) => c.name === removed.child.name && c.birth === removed.child.birth)) return null;
   const children = [...data.children];
   children.splice(removed.index, 0, removed.child);
   return { ...data, children, records: [...data.records, ...removed.records] };

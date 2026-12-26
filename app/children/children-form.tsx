@@ -65,7 +65,12 @@ export function ChildrenForm() {
   }
 
   function undo(target: RemovedChild) {
-    if (!setData(restoreChild(getData(), target))) return;
+    const next = restoreChild(getData(), target);
+    if (!next) {
+      setNotice(`同じ呼び名・生年月日の「${target.child.name}」がいるため戻せません → いまいる子の呼び名か生年月日を直してから、もう一度押してください`);
+      return;
+    }
+    if (!setData(next)) return;
     setRemoved((list) => list.filter((r) => r !== target));
     setNotice(`${target.child.name}を元に戻しました`);
   }
@@ -125,6 +130,9 @@ export function ChildrenForm() {
                           <p className="text-base font-bold">
                             {c.name}（{c.birth} 生まれ）と、記録 {count}件を削除しますか？
                           </p>
+                          <p className="text-sm">
+                            すぐなら「元に戻す」で戻せますが、この画面を離れると戻せません。{count > 0 && "心配なときは、先に「バックアップ」で書き出してください。"}
+                          </p>
                           <div className="grid grid-cols-2 gap-2">
                             <button type="button" onClick={() => setConfirmingDelete(false)} className={BTN_SECONDARY}>
                               残す
@@ -148,16 +156,17 @@ export function ChildrenForm() {
         </section>
       )}
 
-      {/* 直している間は、入れる欄が2つ並ばないように登録の枠を隠す */}
-      {!editing && (
-        <section className={`space-y-5 ${CARD}`}>
+      {/* 直している間は、入れる欄が2つ並ばないように登録の枠を隠す（外すと、入れかけの内容が消えるので hidden にする） */}
+      <section hidden={editing !== null} className={`space-y-5 ${CARD}`}>
           <h2 className="font-bold text-ink">{data.children.length === 0 ? "1人目を登録" : "もう1人登録"}</h2>
           <ChildFields idPrefix="child" defaultColor={firstUnusedColor(data.children)} siblings={data.children} today={today} submitLabel="登録する" onSubmit={register} />
-        </section>
-      )}
+      </section>
 
       {/* 知らせは、長い画面のどこにいても見えるよう、下のメニューのすぐ上に固定する */}
       {(notice || lastRemoved || saveError) && (
+        <>
+        {/* 知らせに隠れたボタンも、下まで動かせば押せるようにする余白 */}
+        <div aria-hidden className="h-56" />
         <div className="fixed inset-x-0 z-20 mx-auto max-w-md space-y-2 px-4" style={{ bottom: "calc(5rem + env(safe-area-inset-bottom))" }}>
           {saveError && (
             <p role="alert" className="rounded-2xl border-2 border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
@@ -182,6 +191,7 @@ export function ChildrenForm() {
             </div>
           )}
         </div>
+        </>
       )}
     </div>
   );

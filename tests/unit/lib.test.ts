@@ -243,9 +243,12 @@ test("子どもの削除：その子の記録だけ消え、残った子の色�
   const result = removeChild(data, "a")!;
   assert.deepEqual(result.data.records.map((r) => r.id), ["2"]);
   assert.equal(colorKeyOf(result.data.children, 0), colorOfB);
-  const back = restoreChild(result.data, result.removed);
+  const back = restoreChild(result.data, result.removed)!;
   assert.deepEqual(back.children.map((c) => c.id), ["a", "b"]);
   assert.deepEqual(back.records.map((r) => r.id).sort(), ["1", "2"]);
   assert.equal(restoreChild(back, result.removed), back);
   assert.equal(removeChild(data, "ない"), null);
+  // 同じ呼び名・生年月日の子がいたら戻さない
+  const twin = { ...result.data, children: [{ ...result.data.children[0], name: "テスト太郎", birth: "2024-05-10" }] };
+  assert.equal(restoreChild(twin, result.removed), null);
 });
