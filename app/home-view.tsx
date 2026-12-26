@@ -78,14 +78,6 @@ export function HomeView() {
   const latest = records.at(-1);
   const prev = records.at(-2);
   const points = toPoints(records, child.birth, measure);
-  // 重ねるきょうだい（この項目の記録がある子だけ）。横の軸は月齢なので、同じ月齢のころどうしが並ぶ
-  const siblings = data.children.flatMap((c, i) => {
-    if (c.id === child.id) return [];
-    const list = data.records.filter((r) => r.childId === c.id && r[measure] !== undefined).sort((a, b) => daysBetween(b.date, a.date));
-    const siblingPoints = toPoints(list, c.birth, measure);
-    return siblingPoints.length === 0 ? [] : [{ id: c.id, name: c.name, color: childColor(data.children, i).main, points: siblingPoints }];
-  });
-  const overlays = overlayOn ? siblings : [];
 
   // 横の軸：全部なら、今の月齢（と記録）が入る長さ。保存した直後は、選んだ期間の外でもその点が見えるように全部にする
   const nowMonths = Math.max(ageInMonths(child.birth, today) ?? 0, ...points.map((p) => p.m));
@@ -95,6 +87,16 @@ export function HomeView() {
   const hidesSaved = range.months !== null && range.at !== at && savedMonths > range.months;
   const picksRange = range.months !== null && ranges.includes(range.months) && !hidesSaved;
   const maxMonths = picksRange ? range.months! : full;
+
+  // 重ねるきょうだい（この項目の記録が、いま見せている期間にある子だけ）。横の軸は月齢なので、同じ月齢のころどうしが並ぶ
+  const siblings = data.children.flatMap((c, i) => {
+    if (c.id === child.id) return [];
+    const list = data.records.filter((r) => r.childId === c.id && r[measure] !== undefined).sort((a, b) => daysBetween(b.date, a.date));
+    const siblingPoints = toPoints(list, c.birth, measure);
+    return siblingPoints.some((p) => p.m <= maxMonths) ? [{ id: c.id, name: c.name, sex: c.sex, color: childColor(data.children, i).main, points: siblingPoints }] : [];
+  });
+  const overlays = overlayOn ? siblings : [];
+  const otherSex = overlays.filter((o) => o.sex !== child.sex); // 帯は、いま見ている子の性別のもの
 
   // 子どもを切り替えても・取り消しても、見ている項目は変えない（URL から保存の印が消えるので、ここで引き継ぐ）
   function selectChild(id: string) {
@@ -245,6 +247,7 @@ export function HomeView() {
           {overlays.length > 0 && (
             <>
               細い線は、{overlays.map((o) => o.name).join("・")}の同じ月齢のころの記録です。
+              {otherSex.length > 0 && measure !== "foot" && `帯は${child.sex === "male" ? "男の子" : "女の子"}のものなので、${otherSex.map((o) => o.name).join("・")}の線は帯と比べられません。`}
               <br />
             </>
           )}
