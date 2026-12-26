@@ -606,6 +606,26 @@ try {
   const backUrl = new URL(page.url()).search;
   const noCancel = !(await bodyText()).includes("取り消す");
   check("T22e", "入れたあとに直した記録は、前の画面に戻っても「取り消す」で消えない", canCancel && noCancel && backUrl.includes("saved=") && !backUrl.includes("edited"), JSON.stringify([canCancel, noCancel]));
+
+  // 頭囲だけ保存（項目のボタンは押さない）→ 日付だけ直す → 消す：ずっと頭囲のグラフのまま
+  await go("/record");
+  await page.waitForSelector("#record-head", { visible: true });
+  await setDate("#record-date", "2025-07-01");
+  await page.type("#record-head", "47");
+  await clickByText("保存する");
+  await home();
+  const seen = [await tab()];
+  await openRow("2025/07/01");
+  await page.select("#edit-date-d", "2");
+  await clickByText("直した内容を保存する");
+  await home();
+  seen.push(await tab());
+  await openRow("2025/07/02");
+  await clickByText("この記録を削除する…");
+  await clickByText("削除する");
+  await home();
+  seen.push(await tab());
+  check("T22f", "日付だけ直しても・消しても、見ていた項目のまま", seen.join() === "頭囲,頭囲,頭囲", seen.join());
   await page.evaluate((d) => localStorage.setItem("kids-growth-log:v1", d), keep22);
   await go("/backup");
   await page.waitForSelector("[data-testid=import-input]");

@@ -11,7 +11,7 @@ import { MEASURES, MEASURE_LABEL, formatValue, type Child, type GrowthRecord } f
 /** 最初に出す件数 */
 const FIRST_COUNT = 5;
 
-export function RecordList({ child, records }: { child: Child; records: GrowthRecord[] }) {
+export function RecordList({ child, records, onOpen }: { child: Child; records: GrowthRecord[]; onOpen: () => void }) {
   const [showAll, setShowAll] = useState(false);
   if (records.length === 0) return null;
   const shown = showAll ? records : records.slice(0, FIRST_COUNT);
@@ -24,7 +24,7 @@ export function RecordList({ child, records }: { child: Child; records: GrowthRe
           const age = formatAge(child.birth, r.date);
           return (
             <li key={r.id}>
-              <Link href={`/record?edit=${r.id}`} className="flex min-h-14 items-center gap-2 py-2">
+              <Link href={`/record?edit=${r.id}`} onClick={onOpen} className="flex min-h-14 items-center gap-2 py-2">
                 <span className="w-24 shrink-0 text-sm">
                   {r.date.replaceAll("-", "/")}
                   <span className="block text-xs text-sub">{age === "—" ? "生まれる前" : age}</span>

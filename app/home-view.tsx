@@ -200,7 +200,8 @@ export function HomeView() {
 
       <ExportReminder lastExportAt={data.lastExportAt} today={today} hasRecords={data.records.length > 0} />
 
-      <RecordList key={child.id} child={child} records={newestFirst(data.records, child.id)} />
+      {/* 開くときに今の項目を覚える（日付だけ直した・消したあとも、同じ項目のグラフに戻るように） */}
+      <RecordList key={child.id} child={child} records={newestFirst(data.records, child.id)} onOpen={() => setPicked({ key: measure, at })} />
     </div>
   );
 }
